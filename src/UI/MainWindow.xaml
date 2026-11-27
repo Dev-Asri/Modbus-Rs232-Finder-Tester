@@ -293,26 +293,72 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- ZONE 0 (FAR LEFT): PROMINENT 2-BUTTON PROGRAM MODE SWITCHER (RS-485 / MODBUS vs RS-232 / SERİ TEST) -->
-                <Border Grid.Column="0" Background="#020617" BorderBrush="#475569" BorderThickness="1.5" CornerRadius="7" Padding="4" Margin="0,0,12,0">
+                <Border Grid.Column="0" Background="#020617" BorderBrush="#64748B" BorderThickness="1.5" CornerRadius="8" Padding="5,4" Margin="0,0,12,0">
                     <StackPanel Orientation="Horizontal">
                         <Button x:Name="BtnModeModbus"
                                 Content="🟢 ⚡ RS-485 / MODBUS"
                                 Command="{Binding SelectModbusWorkspaceCommand}"
-                                Style="{StaticResource ModernBtnBase}"
+                                Cursor="Hand"
                                 Height="32"
                                 FontSize="12.5"
                                 FontWeight="Bold"
                                 Padding="14,4"
-                                Margin="0,0,5,0"/>
+                                Margin="0,0,6,0"
+                                ToolTip="RS-485 / Modbus &amp; TCP Çalışma Alanına Geç">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="bd"
+                                            Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="6"
+                                            Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="bd" Property="BorderBrush" Value="#38BDF8"/>
+                                            <Setter TargetName="bd" Property="Opacity" Value="0.92"/>
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="bd" Property="Opacity" Value="0.80"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
 
                         <Button x:Name="BtnModeRs232"
-                                Content="⚪ 🖥️ RS-232 / SERİ TEST"
+                                Content="🔘 🖥️ RS-232 / SERİ TEST"
                                 Command="{Binding SelectRs232WorkspaceCommand}"
-                                Style="{StaticResource ModernBtnBase}"
+                                Cursor="Hand"
                                 Height="32"
                                 FontSize="12.5"
                                 FontWeight="Bold"
-                                Padding="14,4"/>
+                                Padding="14,4"
+                                ToolTip="RS-232 / Seri Terminal ve Test Çalışma Alanına Geç">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="bd"
+                                            Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="6"
+                                            Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="bd" Property="BorderBrush" Value="#FDBA74"/>
+                                            <Setter TargetName="bd" Property="Opacity" Value="0.92"/>
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="bd" Property="Opacity" Value="0.80"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
                     </StackPanel>
                 </Border>
 

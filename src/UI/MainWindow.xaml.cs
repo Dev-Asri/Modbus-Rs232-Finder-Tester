@@ -79,17 +79,17 @@ public partial class MainWindow : Window
                 BtnModeModbus.Content = "🟢 ⚡ RS-485 / MODBUS";
                 BtnModeModbus.Background = new SolidColorBrush(Color.FromRgb(0x02, 0x84, 0xC7));
                 BtnModeModbus.Foreground = Brushes.White;
-                BtnModeModbus.BorderBrush = new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8));
+                BtnModeModbus.BorderBrush = new SolidColorBrush(Color.FromRgb(0x7D, 0xD3, 0xFC));
                 BtnModeModbus.BorderThickness = new Thickness(2);
                 BtnModeModbus.Opacity = 1.0;
 
-                // RS-232 INACTIVE (Dimmed Dark Slate)
-                BtnModeRs232.Content = isEn ? "⚪ 🖥️ RS-232 / SERIAL" : "⚪ 🖥️ RS-232 / SERİ TEST";
-                BtnModeRs232.Background = new SolidColorBrush(Color.FromRgb(0x1E, 0x29, 0x3B));
-                BtnModeRs232.Foreground = new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8));
-                BtnModeRs232.BorderBrush = new SolidColorBrush(Color.FromRgb(0x33, 0x41, 0x55));
-                BtnModeRs232.BorderThickness = new Thickness(1);
-                BtnModeRs232.Opacity = 0.65;
+                // RS-232 INACTIVE (Solid Raised Steel Button with Crisp Silver Border - Clearly Clickable!)
+                BtnModeRs232.Content = isEn ? "🔘 🖥️ RS-232 / SERIAL" : "🔘 🖥️ RS-232 / SERİ TEST";
+                BtnModeRs232.Background = new SolidColorBrush(Color.FromRgb(0x33, 0x41, 0x55));
+                BtnModeRs232.Foreground = new SolidColorBrush(Color.FromRgb(0xF1, 0xF5, 0xF9));
+                BtnModeRs232.BorderBrush = new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8));
+                BtnModeRs232.BorderThickness = new Thickness(1.5);
+                BtnModeRs232.Opacity = 1.0;
             }
             else
             {
@@ -101,13 +101,13 @@ public partial class MainWindow : Window
                 BtnModeRs232.BorderThickness = new Thickness(2);
                 BtnModeRs232.Opacity = 1.0;
 
-                // RS-485 INACTIVE (Dimmed Dark Slate)
-                BtnModeModbus.Content = "⚪ ⚡ RS-485 / MODBUS";
-                BtnModeModbus.Background = new SolidColorBrush(Color.FromRgb(0x1E, 0x29, 0x3B));
-                BtnModeModbus.Foreground = new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8));
-                BtnModeModbus.BorderBrush = new SolidColorBrush(Color.FromRgb(0x33, 0x41, 0x55));
-                BtnModeModbus.BorderThickness = new Thickness(1);
-                BtnModeModbus.Opacity = 0.65;
+                // RS-485 INACTIVE (Solid Raised Steel Button with Crisp Silver Border - Clearly Clickable!)
+                BtnModeModbus.Content = "🔘 ⚡ RS-485 / MODBUS";
+                BtnModeModbus.Background = new SolidColorBrush(Color.FromRgb(0x33, 0x41, 0x55));
+                BtnModeModbus.Foreground = new SolidColorBrush(Color.FromRgb(0xF1, 0xF5, 0xF9));
+                BtnModeModbus.BorderBrush = new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8));
+                BtnModeModbus.BorderThickness = new Thickness(1.5);
+                BtnModeModbus.Opacity = 1.0;
             }
         }
 
