@@ -6,7 +6,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(WPF%20%2F%20.NET%208)-0284C7)](#)
 [![Dual Workspace](https://img.shields.io/badge/Modlar%20%2F%20Workspaces-⚡%20RS--485%20Modbus%20%7C%20🖥️%20RS--232%20Serial-EA580C)](#)
 [![Language Support](https://img.shields.io/badge/Dil%20%2F%20Language-🇹🇷%20Türkçe%20%7C%20🇬🇧%20English-16A34A)](#)
-[![Single File EXE](https://img.shields.io/badge/Dağıtım%20%2F%20Deployment-Tek%20Dosya%20Portable%20.EXE-7C3AED)](https://github.com/Dev-Asri/Modbus-Finder-Tester/releases)
+[![Single File EXE](https://img.shields.io/badge/Dağıtım%20%2F%20Deployment-Tek%20Dosya%20Portable%20.EXE-7C3AED)](https://github.com/Dev-Asri/Modbus-Rs232-Finder-Tester/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B)](LICENSE)
 
 > **Geliştirici / Developer:** Asri Akdeniz  
@@ -18,13 +18,13 @@
 ## 📸 Ekran Görüntüleri ve Tanıtım Videosu / Screenshots & Demo Video
 
 ### 🎬 Uygulama Tanıtım Videosu / Application Demo Video (`.MP4`)
-- 🎥 **[▶️ ModbusRs232FinderTester.mp4 — Tanıtım Videosunu İzle / İndir (Watch / Download Demo Video)](https://raw.githubusercontent.com/Dev-Asri/Modbus-Finder-Tester/main/ModbusRs232FinderTester.mp4)**
+- 🎥 **[▶️ ModbusRs232FinderTester.mp4 — Tanıtım Videosunu İzle / İndir (Watch / Download Demo Video)](https://raw.githubusercontent.com/Dev-Asri/Modbus-Rs232-Finder-Tester/main/ModbusRs232FinderTester.mp4)**
 
 ### 1️⃣ ⚡ RS-485 / Modbus & TCP Çalışma Alanı (`Rs485_ekran_goruntusu.jpg`)
-![RS-485 / Modbus Workspace Screenshot](https://raw.githubusercontent.com/Dev-Asri/Modbus-Finder-Tester/main/Rs485_ekran_goruntusu.jpg)
+![RS-485 / Modbus Workspace Screenshot](https://raw.githubusercontent.com/Dev-Asri/Modbus-Rs232-Finder-Tester/main/Rs485_ekran_goruntusu.jpg)
 
 ### 2️⃣ 🖥️ RS-232 / Seri Test Çalışma Alanı (`Rs232_ekran_goruntusu.jpg`)
-![RS-232 / Serial Test Workspace Screenshot](https://raw.githubusercontent.com/Dev-Asri/Modbus-Finder-Tester/main/Rs232_ekran_goruntusu.jpg)
+![RS-232 / Serial Test Workspace Screenshot](https://raw.githubusercontent.com/Dev-Asri/Modbus-Rs232-Finder-Tester/main/Rs232_ekran_goruntusu.jpg)
 
 ---
 
@@ -132,7 +132,7 @@ Modbus kullanmayan **endüstriyel teraziler, loadcell indikatörleri, barkod/QR/
 
 ### 🚀 Kurulumsuz Tek Dosya (.EXE) Kullanımı ve Derleme
 
-1. [**GitHub Releases**](https://github.com/Dev-Asri/Modbus-Finder-Tester/releases) sayfasından **`Modbus-RS232-Finder-Tester.exe`** dosyasını indirin ve doğrudan çalıştırın (kurulum gerektirmez).
+1. [**GitHub Releases**](https://github.com/Dev-Asri/Modbus-Rs232-Finder-Tester/releases) sayfasından **`Modbus-RS232-Finder-Tester.exe`** dosyasını indirin ve doğrudan çalıştırın (kurulum gerektirmez).
 2. Kaynak koddan derlemek için:
 ```bat
 baslat.bat
