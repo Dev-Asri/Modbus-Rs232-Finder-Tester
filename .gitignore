@@ -1,0 +1,24 @@
+# Build results & publish outputs
+[Bb]in/
+[Oo]bj/
+[Pp]ublish/
+[Ll]ogs/
+*.exe
+*.pdb
+*.user
+*.suo
+
+# Visual Studio / IDE / Agent folders
+.vs/
+.idea/
+.agent/
+
+# Reference PDFs & local runtime data
+Pdf/
+*.db
+*.sqlite
+*.sqlite3
+user_settings.json
+selected_theme.txt
+selected_language.txt
+selected_topmost.txt

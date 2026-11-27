@@ -1,0 +1,1455 @@
+﻿<Window x:Class="ModbusStudio.UI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sp="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF"
+        xmlns:conv="clr-namespace:ModbusStudio.UI.Converters"
+        Title="Modbus Finder-Tester — Endüstriyel Modbus İstemci, Tanılama ve Canlı İzleme | asriakdeniz@gmail.com - www.asriakdeniz.com"
+        Height="680" Width="1160"
+        MinHeight="560" MinWidth="920"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgWindow}"
+        Foreground="{DynamicResource TextMain}"
+        FontFamily="Segoe UI">
+
+    <Window.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis"/>
+        <conv:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True"/>
+        <conv:EnumEqualsVisibilityConverter x:Key="EnumVis"/>
+        <conv:AlarmStateToBrushConverter x:Key="AlarmRowBrush"/>
+        <conv:FrameDirectionToBrushConverter x:Key="DirBrush"/>
+
+        <!-- ==================== DYNAMIC THEME BRUSHES (DEFAULT: LIGHT THEME) ==================== -->
+        <SolidColorBrush x:Key="BgWindow" Color="#EAEEF4"/>
+        <SolidColorBrush x:Key="BgCard" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="BgSubCard" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="BorderCard" Color="#CBD5E1"/>
+        <SolidColorBrush x:Key="BorderSub" Color="#CBD5E1"/>
+        <SolidColorBrush x:Key="TextMain" Color="#0F172A"/>
+        <SolidColorBrush x:Key="TextMuted" Color="#475569"/>
+        <SolidColorBrush x:Key="TextAccent" Color="#0284C7"/>
+
+        <SolidColorBrush x:Key="DgBg" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="DgRowBg" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="DgAltRowBg" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="DgHeaderBg" Color="#E2E8F0"/>
+        <SolidColorBrush x:Key="DgHeaderFg" Color="#0F172A"/>
+        <SolidColorBrush x:Key="DgGridLines" Color="#E2E8F0"/>
+
+        <SolidColorBrush x:Key="TabBg" Color="#E2E8F0"/>
+        <SolidColorBrush x:Key="TabHoverBg" Color="#CBD5E1"/>
+        <SolidColorBrush x:Key="TabActiveBg" Color="#0284C7"/>
+        <SolidColorBrush x:Key="TabActiveFg" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="TabBorder" Color="#94A3B8"/>
+        <SolidColorBrush x:Key="TabActiveBorder" Color="#0369A1"/>
+
+        <SolidColorBrush x:Key="BtnMiniBg" Color="#1E293B"/>
+        <SolidColorBrush x:Key="BtnMiniFg" Color="#F1F5F9"/>
+        <SolidColorBrush x:Key="BtnMiniBorder" Color="#334155"/>
+        <SolidColorBrush x:Key="BtnMiniHoverBg" Color="#334155"/>
+
+        <Style x:Key="CardBorder" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource BgCard}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderCard}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="10"/>
+        </Style>
+
+        <Style x:Key="SubCardBorder" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource BgSubCard}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSub}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Padding" Value="8,6"/>
+        </Style>
+
+        <!-- Default TextBlock & CheckBox Foreground for Dark/Light Theme Compatibility -->
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        </Style>
+
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        </Style>
+
+        <!-- Interactive Vertical GridSplitter Style (Mouse Resizable Columns on Every Tab) -->
+        <Style x:Key="VerticalSplitterStyle" TargetType="GridSplitter">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="ResizeDirection" Value="Columns"/>
+            <Setter Property="ResizeBehavior" Value="PreviousAndNext"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="SizeWE"/>
+            <Setter Property="ShowsPreview" Value="False"/>
+            <Setter Property="ToolTip" Value="Bölümü daraltmak / genişletmek için sürükleyin"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GridSplitter">
+                        <Border Background="Transparent" Padding="2,0">
+                            <Border x:Name="GripLine"
+                                    Width="2"
+                                    CornerRadius="1"
+                                    Background="{DynamicResource BorderCard}"
+                                    VerticalAlignment="Stretch"
+                                    HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="GripLine" Property="Background" Value="#0284C7"/>
+                                <Setter TargetName="GripLine" Property="Width" Value="4"/>
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="GripLine" Property="Background" Value="#38BDF8"/>
+                                <Setter TargetName="GripLine" Property="Width" Value="4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Modern Rounded Button Template -->
+        <Style TargetType="Button" x:Key="ModernBtnBase">
+            <Setter Property="Padding" Value="9,4"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.75"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- TIAgent / Gcode2Plc Style Mini Theme / Topmost / Help Button -->
+        <Style x:Key="MiniThemeButton" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource BtnMiniBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BtnMiniFg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BtnMiniBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BtnMiniHoverBg}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Opacity" Value="0.75"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="Button" x:Key="PrimaryBtn" BasedOn="{StaticResource ModernBtnBase}">
+            <Setter Property="Background" Value="#0284C7"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <Style TargetType="Button" x:Key="SuccessBtn" BasedOn="{StaticResource ModernBtnBase}">
+            <Setter Property="Background" Value="#16A34A"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <Style TargetType="Button" x:Key="DangerBtn" BasedOn="{StaticResource ModernBtnBase}">
+            <Setter Property="Background" Value="#DC2626"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <Style TargetType="Button" x:Key="PurpleBtn" BasedOn="{StaticResource ModernBtnBase}">
+            <Setter Property="Background" Value="#7C3AED"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <Style TargetType="Button" x:Key="SecondaryBtn" BasedOn="{StaticResource ModernBtnBase}">
+            <Setter Property="Background" Value="{DynamicResource BtnMiniBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BtnMiniFg}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BtnMiniBorder}"/>
+        </Style>
+
+        <Style TargetType="Button" x:Key="DarkBarBtn" BasedOn="{StaticResource ModernBtnBase}">
+            <Setter Property="Background" Value="#334155"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#475569"/>
+            <Setter Property="Padding" Value="7,3"/>
+        </Style>
+
+        <!-- Modern TabItem Style (Gcode2Plc Dynamic Boxed TabSheet Style) -->
+        <Style TargetType="TabItem">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Margin" Value="0,0,3,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="TabBorder"
+                                Background="{DynamicResource TabBg}"
+                                BorderBrush="{DynamicResource TabBorder}"
+                                BorderThickness="1,1,1,0"
+                                CornerRadius="6,6,0,0"
+                                Padding="{TemplateBinding Padding}"
+                                Margin="{TemplateBinding Margin}">
+                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource TabActiveBg}"/>
+                                <Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource TabActiveBorder}"/>
+                                <Setter TargetName="TabBorder" Property="BorderThickness" Value="1,2.5,1,0"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TabActiveFg}"/>
+                                <Setter Property="FontWeight" Value="Bold"/>
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                    <Condition Property="IsSelected" Value="False"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource TabHoverBg}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Modern DataGrid Styling -->
+        <Style TargetType="DataGrid">
+            <Setter Property="Background" Value="{DynamicResource DgBg}"/>
+            <Setter Property="RowBackground" Value="{DynamicResource DgRowBg}"/>
+            <Setter Property="AlternatingRowBackground" Value="{DynamicResource DgAltRowBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderCard}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="RowHeaderWidth" Value="0"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource DgGridLines}"/>
+            <Setter Property="VerticalGridLinesBrush" Value="{DynamicResource DgGridLines}"/>
+            <Setter Property="RowHeight" Value="27"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+        </Style>
+
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="{DynamicResource DgHeaderBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource DgHeaderFg}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Padding" Value="7,6"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderCard}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- ==================== TOP SIMULATOR & QUICK ACTIONS HEADER ==================== -->
+        <Border DockPanel.Dock="Top" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="0,0,0,1" Padding="8,6">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- ZONE 1 (LEFT): SELECTED CONNECTION PARAMETERS SUMMARY + STATUS + QUICK CONNECT/DISCONNECT -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="5" Padding="10,4" Margin="0,0,6,0">
+                        <TextBlock Text="{Binding SelectedConnectionSummaryText}" Foreground="#38BDF8" FontFamily="Consolas" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </Border>
+
+                    <Border CornerRadius="5" Padding="8,4" BorderThickness="1" Margin="0,0,6,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#1E293B"/>
+                                <Setter Property="BorderBrush" Value="#475569"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                        <Setter Property="Background" Value="#064E3B"/>
+                                        <Setter Property="BorderBrush" Value="#10B981"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding ConnectionStatusText}" Foreground="#F8FAFC" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </Border>
+
+                    <Button x:Name="BtnTopConnect" Content="▶ Bağlan" Command="{Binding ConnectCommand}" Style="{StaticResource SuccessBtn}" Visibility="{Binding IsConnected, Converter={StaticResource InverseBoolToVis}}" Margin="0,0,4,0"/>
+                    <Button x:Name="BtnTopDisconnect" Content="⏹ Kes" Command="{Binding DisconnectCommand}" Style="{StaticResource DangerBtn}" Visibility="{Binding IsConnected, Converter={StaticResource BoolToVis}}" Margin="0,0,4,0"/>
+                    <Button x:Name="BtnTopFindDevice" Content="🔍 Cihaz Bul" Command="{Binding OpenAutoDeviceDiscoveryCommand}" Style="{StaticResource PurpleBtn}"/>
+                </StackPanel>
+
+                <!-- ZONE 2 (CENTER): COMPACT BUILT-IN SIMULATOR (KEPT IN TOP BAR) -->
+                <Border Grid.Column="2" Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="5" Padding="6,3" Margin="0,0,8,0" HorizontalAlignment="Right">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="LblTopSim" Text="Sim:" Foreground="#94A3B8" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                        <TextBox Text="{Binding SimulatorPort}" Width="42" Height="24" Padding="3,2" FontSize="11.5" VerticalContentAlignment="Center" Margin="0,0,4,0" ToolTip="Simulator TCP Port"/>
+                        <Button x:Name="BtnTopSimToggle" Command="{Binding ToggleSimulatorCommand}" Padding="7,3" Margin="0,0,4,0" Foreground="White" FontWeight="SemiBold" Background="#0EA5E9" Style="{StaticResource ModernBtnBase}" Content="Başlat"/>
+                        <Button x:Name="BtnTopSimConnect" Content="Bağlan" Command="{Binding ConnectToSimulatorCommand}" Style="{StaticResource DarkBarBtn}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ZONE 3 (RIGHT): GCODE2PLC-STYLE THEME / TOPMOST / LANG / HELP MINI BUTTONS -->
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnTopThemeLight" Content="☀️" Style="{StaticResource MiniThemeButton}" Width="28" Height="28" Padding="0" Margin="0,0,3,0"
+                            Click="BtnThemeLight_Click" ToolTip="Açık Tema / Light Theme"/>
+                    <Button x:Name="BtnTopThemeDark" Content="🌙" Style="{StaticResource MiniThemeButton}" Width="28" Height="28" Padding="0" Margin="0,0,3,0"
+                            Click="BtnThemeDark_Click" ToolTip="Koyu Tema / Dark Theme"/>
+                    <Button x:Name="BtnTopTopmost" Content="📌" Style="{StaticResource MiniThemeButton}" Width="32" Height="28" Padding="0" Margin="0,0,3,0"
+                            Click="BtnToggleTopmost_Click" ToolTip="Her Zaman Üstte Tut / Always On Top"/>
+                    <Button x:Name="BtnTopLang" Content="TR" Style="{StaticResource MiniThemeButton}" Width="32" Height="28" Padding="0" Margin="0,0,3,0" FontWeight="Bold"
+                            Click="BtnToggleLanguage_Click" ToolTip="Dil Değiştir (TR / EN)"/>
+                    <Button x:Name="BtnTopHelp" Content="?" Style="{StaticResource MiniThemeButton}" Width="28" Height="28" Padding="0" FontWeight="Bold"
+                            Click="BtnHeaderHelp_Click" ToolTip="Detaylı Yardım &amp; Modbus Adres Yorumlama Kılavuzu (TR / EN)"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- FC 43/14 AUTO-MATCH BANNER -->
+        <Border DockPanel.Dock="Top" Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="0,0,0,1" Padding="12,6"
+                Visibility="{Binding IsProfileMatchBannerVisible, Converter={StaticResource BoolToVis}}">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                    <Button x:Name="BtnBannerAccept" Content="Profili Yükle" Command="{Binding AcceptMatchedProfileCommand}" Style="{StaticResource SuccessBtn}" Margin="0,0,6,0"/>
+                    <Button x:Name="BtnBannerDismiss" Content="Kapat" Command="{Binding DismissMatchedProfileCommand}" Style="{StaticResource SecondaryBtn}"/>
+                </StackPanel>
+                <TextBlock Text="{Binding ProfileMatchBannerText}" Foreground="#92400E" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+
+        <!-- ==================== BOTTOM STATUS BAR ==================== -->
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource CardBorder}" CornerRadius="0" BorderThickness="0,1,0,0" Padding="10,4">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding ActiveProfileName}" FontWeight="SemiBold" Foreground="{DynamicResource TextAccent}" Margin="0,0,14,0"/>
+                <TextBlock Grid.Column="1" Foreground="{DynamicResource TextMain}" Margin="0,0,14,0">
+                    <Run Text="Register: "/>
+                    <Run Text="{Binding FilteredRegisterCount, Mode=OneWay}" FontWeight="Bold"/>
+                    <Run Text=" / "/>
+                    <Run Text="{Binding TotalRegisterCount, Mode=OneWay}"/>
+                </TextBlock>
+                <TextBlock Grid.Column="2" Text="{Binding ActiveAlarmCount, StringFormat='Alarm: {0}'}" FontWeight="SemiBold" Foreground="#EF4444" Margin="0,0,14,0"/>
+                <TextBlock Grid.Column="3" Text="{Binding FilteredSnifferFrames.Count, StringFormat='Sniffer: {0}'}" Foreground="{DynamicResource TextMuted}" Margin="0,0,14,0"/>
+                <TextBlock Grid.Column="4" Text="{Binding ManualResultText}" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis"/>
+            </Grid>
+        </Border>
+
+        <!-- ==================== MAIN WORKSPACE TABS ==================== -->
+        <TabControl x:Name="MainWorkspaceTabs"
+                    Margin="8,6,8,6"
+                    Background="{DynamicResource BgWindow}"
+                    BorderBrush="{DynamicResource BorderCard}"
+                    BorderThickness="1"
+                    Padding="4"
+                    SelectedIndex="{Binding SelectedTabIndex}">
+
+            <!-- ==================== TAB 0: BAĞLANTI AYARLARI (NEW FIRST TAB) ==================== -->
+            <TabItem x:Name="TabConnection" Header="🔌 Bağlantı">
+                <Grid Margin="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="420" MinWidth="180"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="*" MinWidth="180"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- LEFT CARD: STRUCTURED CONNECTION PARAMETERS -->
+                    <Border Grid.Column="0" Style="{StaticResource SubCardBorder}" Padding="14">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock x:Name="LblConnCardTitle" Text="🔌 Bağlantı Parametreleri" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,12"/>
+
+                                <!-- Protocol / Transport Kind -->
+                                <Grid Margin="0,0,0,9">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="140"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblConnProto" Grid.Column="0" Text="Bağlantı Tipi:" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding TransportKinds}" SelectedItem="{Binding SelectedTransport}" Height="27" VerticalContentAlignment="Center"/>
+                                </Grid>
+
+                                <Separator Background="{DynamicResource BorderCard}" Margin="0,2,0,10"/>
+
+                                <!-- TCP / RTU-over-TCP Section -->
+                                <StackPanel Visibility="{Binding SelectedTransport, Converter={StaticResource EnumVis}, ConverterParameter='Tcp|RtuOverTcp'}">
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="140"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblConnHost" Grid.Column="0" Text="IP Adresi / Host:" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" Text="{Binding Host}" Height="27" Padding="5,3" VerticalContentAlignment="Center"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="140"/>
+                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblConnPort" Grid.Column="0" Text="TCP Port:" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" Text="{Binding Port}" Height="27" Padding="5,3" VerticalContentAlignment="Center"/>
+                                    </Grid>
+                                </StackPanel>
+
+                                <!-- Serial RTU / ASCII Section (Includes Baud, DataBits 8/7, Parity, StopBits) -->
+                                <StackPanel Visibility="{Binding SelectedTransport, Converter={StaticResource EnumVis}, ConverterParameter='Rtu|Ascii'}">
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="140"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblConnCom" Grid.Column="0" Text="Seri Port (COM):" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableComPorts}" SelectedItem="{Binding SelectedComPort}" IsEditable="True" Height="27" VerticalContentAlignment="Center" Margin="0,0,5,0"/>
+                                        <Button Grid.Column="2" Content="↻" Command="{Binding RefreshComPortsCommand}" Style="{StaticResource SecondaryBtn}" Padding="8,3" ToolTip="COM Portlarını Yenile / Refresh COM Ports"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="140"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblConnBaud" Grid.Column="0" Text="Baud Hızı:" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding BaudRates}" SelectedItem="{Binding BaudRate}" Height="27" VerticalContentAlignment="Center"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="140"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblConnDataBits" Grid.Column="0" Text="Data Bit (8 / 7):" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding DataBitsOptions}" SelectedItem="{Binding DataBits}" Height="27" VerticalContentAlignment="Center"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="140"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblConnParity" Grid.Column="0" Text="Eşlik (Parity):" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding ParityOptions}" SelectedItem="{Binding SelectedParity}" Height="27" VerticalContentAlignment="Center"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="140"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblConnStopBits" Grid.Column="0" Text="Stop Biti:" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding StopBitsOptions}" SelectedItem="{Binding SelectedStopBits}" Height="27" VerticalContentAlignment="Center"/>
+                                    </Grid>
+                                </StackPanel>
+
+                                <Separator Background="{DynamicResource BorderCard}" Margin="0,4,0,10"/>
+
+                                <!-- Common Slave & Timing Options -->
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="140"/>
+                                        <ColumnDefinition Width="90"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblConnSlaveId" Grid.Column="0" Text="Slave / Unit ID:" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Column="1" Text="{Binding UnitId}" Height="27" Padding="5,3" VerticalContentAlignment="Center"/>
+                                    <TextBlock Grid.Column="2" Text="(1..247)" Foreground="{DynamicResource TextMuted}" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="140"/>
+                                        <ColumnDefinition Width="90"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblConnTimeout" Grid.Column="0" Text="Zaman Aşımı:" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Column="1" Text="{Binding TimeoutMs}" Height="27" Padding="5,3" VerticalContentAlignment="Center"/>
+                                    <TextBlock Grid.Column="2" Text="ms" Foreground="{DynamicResource TextMuted}" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="140"/>
+                                        <ColumnDefinition Width="90"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblConnRetry" Grid.Column="0" Text="Tekrar Deneme:" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Column="1" Text="{Binding RetryCount}" Height="27" Padding="5,3" VerticalContentAlignment="Center"/>
+                                </Grid>
+
+                                <CheckBox x:Name="ChkConnAutoReconnect" Content="Bağlantı koparsa otomatik yeniden bağlan"
+                                          IsChecked="{Binding AutoReconnect}"
+                                          FontWeight="SemiBold"
+                                          Foreground="{DynamicResource TextMain}"
+                                          Margin="0,0,0,14"/>
+
+                                <!-- Connect / Disconnect / Find Device Buttons -->
+                                <Button x:Name="BtnConnConnect" Content="▶ Cihaza Bağlan"
+                                        Command="{Binding ConnectCommand}"
+                                        Style="{StaticResource SuccessBtn}"
+                                        Padding="12,8"
+                                        FontSize="13"
+                                        Margin="0,0,0,8"
+                                        Visibility="{Binding IsConnected, Converter={StaticResource InverseBoolToVis}}"/>
+
+                                <Button x:Name="BtnConnDisconnect" Content="⏹ Bağlantıyı Kes"
+                                        Command="{Binding DisconnectCommand}"
+                                        Style="{StaticResource DangerBtn}"
+                                        Padding="12,8"
+                                        FontSize="13"
+                                        Margin="0,0,0,8"
+                                        Visibility="{Binding IsConnected, Converter={StaticResource BoolToVis}}"/>
+
+                                <Button x:Name="BtnConnFindDevice" Content="🔍 Otomatik Cihaz Bulma Sekmesine Geç"
+                                        Command="{Binding OpenAutoDeviceDiscoveryCommand}"
+                                        Style="{StaticResource PurpleBtn}"
+                                        Padding="10,7"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+
+                    <!-- Resizable Vertical Splitter -->
+                    <GridSplitter Grid.Column="1" Style="{StaticResource VerticalSplitterStyle}"/>
+
+                    <!-- RIGHT CARD: PROFILE QUICK SELECTOR & DEVICE RS-485 WIRING GUIDE -->
+                    <Border Grid.Column="2" Style="{StaticResource SubCardBorder}" Padding="14">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                <TextBlock x:Name="LblConnGuideTitle" Text="📋 Cihaz Profili &amp; RS-485 Bağlantı Kılavuzu" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,10"/>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblConnProfileSelect" Grid.Column="0" Text="Aktif Cihaz Profili:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableProfiles}" SelectedItem="{Binding SelectedCatalogProfile}" Height="28" VerticalContentAlignment="Center" Margin="0,0,6,0"/>
+                                    <Button Grid.Column="2" Content="↻" Command="{Binding RefreshProfileCatalogCommand}" Style="{StaticResource SecondaryBtn}" Padding="8,4"/>
+                                </Grid>
+                            </StackPanel>
+
+                            <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="6" Padding="12">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding ActiveProfileName}" FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,8"/>
+                                        <TextBlock Text="{Binding ActiveProfileDescription}"
+                                                   Foreground="{DynamicResource TextMain}"
+                                                   FontSize="12.5"
+                                                   LineHeight="20"
+                                                   TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ==================== TAB 1: CANLI İZLEME VE KONTROL ==================== -->
+            <TabItem x:Name="TabLiveMonitor" Header="📊 Canlı İzleme ve Kontrol">
+                <Grid Margin="4">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="220"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="320" MinWidth="180"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- ROW 0: PROFILE SELECTION & POLLING TOOLBAR -->
+                    <Border Grid.Row="0" Grid.ColumnSpan="3" Style="{StaticResource SubCardBorder}" Margin="0,0,0,6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Left: Device Profile Selector & File Actions -->
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="LblProfileSelect" Text="📋 Cihaz Profili:" FontWeight="Bold" Foreground="{DynamicResource TextMain}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <ComboBox ItemsSource="{Binding AvailableProfiles}"
+                                          SelectedItem="{Binding SelectedCatalogProfile}"
+                                          Width="260"
+                                          Height="26"
+                                          Margin="0,0,4,0"
+                                          VerticalContentAlignment="Center"/>
+                                <Button Content="↻" Command="{Binding RefreshProfileCatalogCommand}" Style="{StaticResource SecondaryBtn}" Padding="7,3" Margin="0,0,5,0"/>
+                                <Button x:Name="BtnOpenProfile" Content="📂 Aç" Click="OpenProfile_Click" Style="{StaticResource SecondaryBtn}" Margin="0,0,4,0"/>
+                                <Button x:Name="BtnSaveProfile" Content="💾 Kaydet" Click="SaveProfile_Click" Style="{StaticResource SecondaryBtn}" Margin="0,0,4,0"/>
+                                <Button x:Name="BtnImportCsvExcel" Content="📊 CSV/Excel" Click="OpenImportWizard_Click" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0"/>
+                                <CheckBox x:Name="ChkOneBased" Content="1-Tabanlı (40001)" IsChecked="{Binding IsOneBasedAddressing}" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
+                            </StackPanel>
+
+                            <!-- Right: Polling Controls -->
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="LblPollPeriod" Text="Periyot(ms):" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <TextBox Text="{Binding PollIntervalMs}" Width="48" Height="25" Padding="4,2" VerticalContentAlignment="Center" Margin="0,0,6,0"/>
+                                <Button x:Name="BtnPollOnce" Content="▶ Tek Sefer Oku" Command="{Binding PollOnceCommand}" Style="{StaticResource PrimaryBtn}" Margin="0,0,5,0"/>
+                                <Button x:Name="BtnTogglePolling" Command="{Binding TogglePollingCommand}" Style="{StaticResource SuccessBtn}" Content="🔄 Döngüsel Oku"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- ROW 1: ORGANIZED SEARCH BAR (LEFT) & QUICK SINGLE FC01-16 BAR (RIGHT) -->
+                    <Border Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource SubCardBorder}" Margin="0,0,0,6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Left: Clean Register Search & Filter Group -->
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="LblSearchReg" Text="🔍 Ara:" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                <TextBox Text="{Binding RegisterSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                         Width="165"
+                                         Height="25"
+                                         Padding="5,2"
+                                         VerticalContentAlignment="Center"
+                                         Margin="0,0,6,0"/>
+                                <ComboBox ItemsSource="{Binding RegisterAccessFilterOptions}"
+                                          SelectedItem="{Binding SelectedRegisterAccessFilter}"
+                                          Width="118"
+                                          Height="25"
+                                          Margin="0,0,4,0"
+                                          VerticalContentAlignment="Center"/>
+                                <Button Content="✕" Command="{Binding ClearRegisterFilterCommand}" Style="{StaticResource SecondaryBtn}" Padding="7,3" Margin="0,0,8,0"/>
+                                <CheckBox x:Name="ChkPollOnlyFiltered" Content="Sadece Filtreyi Oku" IsChecked="{Binding PollOnlyFilteredRegisters}" VerticalAlignment="Center" Foreground="{DynamicResource TextMain}" Margin="0,0,8,0"/>
+                                <Border Background="#0284C7" CornerRadius="4" Padding="6,2">
+                                    <TextBlock Foreground="White" FontWeight="Bold" FontSize="11.5">
+                                        <Run Text="{Binding FilteredRegisterCount, Mode=OneWay}"/>
+                                        <Run Text="/"/>
+                                        <Run Text="{Binding TotalRegisterCount, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Right: Compact Single FC01-16 Operation -->
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Border Width="1" Background="{DynamicResource BorderCard}" Margin="8,2"/>
+                                <TextBlock x:Name="LblManualOp" Text="Tekil İşlem:" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                <ComboBox ItemsSource="{Binding ManualFunctionCodes}" SelectedItem="{Binding SelectedManualFunction}" Width="145" Height="25" Margin="0,0,5,0" VerticalContentAlignment="Center"/>
+                                <TextBlock x:Name="LblManualAddr" Text="Adr:" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                <TextBox Text="{Binding ManualAddress}" Width="45" Height="25" Padding="3,2" VerticalContentAlignment="Center" Margin="0,0,5,0"/>
+                                <TextBlock x:Name="LblManualCount" Text="Adet:" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                <TextBox Text="{Binding ManualCount}" Width="34" Height="25" Padding="3,2" VerticalContentAlignment="Center" Margin="0,0,5,0"/>
+                                <TextBlock x:Name="LblManualVal" Text="Değer:" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                <TextBox Text="{Binding ManualWriteValue}" Width="65" Height="25" Padding="3,2" VerticalContentAlignment="Center" Margin="0,0,5,0"/>
+                                <Button x:Name="BtnManualExec" Content="Çalıştır" Command="{Binding ExecuteManualOperationCommand}" Style="{StaticResource PrimaryBtn}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- ROW 2 COL 0: LIVE REGISTER DATAGRID -->
+                    <DataGrid Grid.Row="2" Grid.Column="0"
+                              ItemsSource="{Binding FilteredRegisterRows}"
+                              SelectedItem="{Binding SelectedRegisterRow}"
+                              AutoGenerateColumns="False"
+                              CanUserAddRows="False">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Setter Property="Background" Value="{Binding AlarmState, Converter={StaticResource AlarmRowBrush}}"/>
+                                <Setter Property="ToolTip" Value="{Binding Description}"/>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Columns>
+                            <DataGridCheckBoxColumn x:Name="ColRegTrend" Header="Trend" Binding="{Binding IsSelectedForTrend, UpdateSourceTrigger=PropertyChanged}" Width="42"/>
+                            <DataGridTextColumn x:Name="ColRegName" Header="Parametre Adı" Binding="{Binding Name}" IsReadOnly="True" Width="195" FontWeight="SemiBold"/>
+                            <DataGridTextColumn x:Name="ColRegFc" Header="FC" Binding="{Binding FunctionCode}" IsReadOnly="True" Width="34"/>
+                            <DataGridTextColumn x:Name="ColRegAddr" Header="Adres" Binding="{Binding DisplayAddress}" IsReadOnly="True" Width="56" FontFamily="Consolas" FontWeight="SemiBold"/>
+                            <DataGridTextColumn x:Name="ColRegHex" Header="Hex" Binding="{Binding HexAddress}" IsReadOnly="True" Width="58" FontFamily="Consolas"/>
+                            <DataGridTextColumn x:Name="ColRegType" Header="Tip" Binding="{Binding DataType}" IsReadOnly="True" Width="64"/>
+                            <DataGridTextColumn x:Name="ColRegAccess" Header="Erişim" Binding="{Binding AccessText}" IsReadOnly="True" Width="46"/>
+                            <DataGridTextColumn x:Name="ColRegVal" Header="Değer" Binding="{Binding DisplayValue}" IsReadOnly="True" Width="95" FontWeight="Bold"/>
+                            <DataGridTextColumn x:Name="ColRegUnit" Header="Birim" Binding="{Binding Unit}" IsReadOnly="True" Width="48"/>
+                            <DataGridTemplateColumn x:Name="ColRegWrite" Header="Değer Yaz" Width="130">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding CanWrite, Converter={StaticResource BoolToVis}}">
+                                            <TextBox Text="{Binding WriteValueText, UpdateSourceTrigger=PropertyChanged}" Width="66" Padding="3,1" Margin="0,0,4,0"/>
+                                            <Button Content="✓"
+                                                    Command="{Binding DataContext.WriteRegisterRowCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource PrimaryBtn}"
+                                                    ToolTip="Yaz / Write"
+                                                    Padding="8,1"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn x:Name="ColRegRaw" Header="Ham (Hex)" Binding="{Binding RawDisplay}" IsReadOnly="True" Width="92" FontFamily="Consolas"/>
+                            <DataGridTextColumn x:Name="ColRegBit" Header="Bit / Durum" Binding="{Binding BitSummary}" IsReadOnly="True" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- Resizable Splitter -->
+                    <GridSplitter Grid.Row="2" Grid.Column="1" Style="{StaticResource VerticalSplitterStyle}"/>
+
+                    <!-- ROW 2 COL 2: RIGHT PANEL (SELECTED REGISTER DETAIL + DEVICE WIRING GUIDE + INSPECTOR) -->
+                    <ScrollViewer Grid.Row="2" Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <!-- CARD 1: SELECTED REGISTER DETAIL & QUICK WRITE -->
+                            <Border Style="{StaticResource SubCardBorder}" Padding="10" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblSelectedParamTitle" Text="📌 Seçili Parametre Detayı" FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,4"/>
+
+                                    <TextBlock Text="{Binding SelectedRegisterRow.Name, FallbackValue='-'}"
+                                               FontWeight="Bold"
+                                               FontSize="13"
+                                               Foreground="{DynamicResource TextMain}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,0,5"/>
+
+                                    <WrapPanel Margin="0,0,0,5">
+                                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="3" Padding="5,2" Margin="0,0,4,3">
+                                            <TextBlock FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}">
+                                                <Run Text="Adr: "/>
+                                                <Run Text="{Binding SelectedRegisterRow.DisplayAddress, Mode=OneWay}"/>
+                                                <Run Text=" ("/>
+                                                <Run Text="{Binding SelectedRegisterRow.HexAddress, Mode=OneWay}"/>
+                                                <Run Text=")"/>
+                                            </TextBlock>
+                                        </Border>
+                                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="3" Padding="5,2" Margin="0,0,4,3">
+                                            <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}">
+                                                <Run Text="{Binding SelectedRegisterRow.DataType, Mode=OneWay}"/>
+                                                <Run Text=" • "/>
+                                                <Run Text="{Binding SelectedRegisterRow.AccessText, Mode=OneWay}"/>
+                                            </TextBlock>
+                                        </Border>
+                                    </WrapPanel>
+
+                                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="4" Padding="8,4" Margin="0,0,0,6">
+                                        <DockPanel>
+                                            <TextBlock x:Name="LblReadValue" Text="Okunan Değer:" Foreground="{DynamicResource TextMuted}" FontSize="11.5" VerticalAlignment="Center"/>
+                                            <TextBlock HorizontalAlignment="Right" FontWeight="Bold" FontSize="14.5" Foreground="{DynamicResource TextMain}">
+                                                <Run Text="{Binding SelectedRegisterRow.DisplayValue, Mode=OneWay, FallbackValue='-'}"/>
+                                                <Run Text=" "/>
+                                                <Run Text="{Binding SelectedRegisterRow.Unit, Mode=OneWay}" FontSize="12" Foreground="{DynamicResource TextMuted}"/>
+                                            </TextBlock>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border Background="{DynamicResource BgCard}" BorderBrush="#3B82F6" BorderThickness="1" CornerRadius="4" Padding="6,4" Margin="0,0,0,6"
+                                            Visibility="{Binding SelectedRegisterRow.CanWrite, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                        <DockPanel>
+                                            <TextBlock x:Name="LblQuickWrite" Text="Değer Yaz:" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextAccent}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <Button x:Name="BtnDetailSendWrite" Content="Gönder"
+                                                    Command="{Binding WriteRegisterRowCommand}"
+                                                    CommandParameter="{Binding SelectedRegisterRow}"
+                                                    Style="{StaticResource PrimaryBtn}"
+                                                    DockPanel.Dock="Right"
+                                                    Padding="10,3"
+                                                    Margin="4,0,0,0"/>
+                                            <TextBox Text="{Binding SelectedRegisterRow.WriteValueText, UpdateSourceTrigger=PropertyChanged}"
+                                                     Padding="4,2"
+                                                     VerticalContentAlignment="Center"/>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <TextBlock Text="{Binding SelectedRegisterRow.BitSummary}"
+                                               Foreground="{DynamicResource TextAccent}"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,0,4"/>
+
+                                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="4" Padding="6,5">
+                                        <TextBlock Text="{Binding SelectedRegisterRow.Description}"
+                                                   Foreground="{DynamicResource TextMain}"
+                                                   FontSize="11.5"
+                                                   TextWrapping="Wrap"/>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- CARD 2: COLLAPSIBLE DEVICE WIRING & MANUAL GUIDE -->
+                            <Border Style="{StaticResource SubCardBorder}" Padding="8,6" Margin="0,0,0,8">
+                                <Expander x:Name="ExpWiringGuide" Header="🔌 Cihaz Bağlantı &amp; RS-485 Özeti" IsExpanded="False" FontWeight="SemiBold" Foreground="{DynamicResource TextAccent}">
+                                    <TextBlock Text="{Binding ActiveProfileDescription}"
+                                               Foreground="{DynamicResource TextMain}"
+                                               FontWeight="Normal"
+                                               FontSize="11.5"
+                                               TextWrapping="Wrap"
+                                               Margin="0,6,0,0"/>
+                                </Expander>
+                            </Border>
+
+                            <!-- CARD 3: MULTI-TYPE LIVE INSPECTOR -->
+                            <Border Style="{StaticResource SubCardBorder}" Padding="10">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblInspectorTitle" Text="🔬 Çoklu Veri Tipi Çözümleyici" FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,6"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                        <ComboBox ItemsSource="{Binding InspectorAreas}" SelectedItem="{Binding InspectorArea}" Width="118" Height="24" Margin="0,0,5,0" VerticalContentAlignment="Center"/>
+                                        <TextBox Text="{Binding InspectorAddress}" Width="54" Height="24" Padding="3,2" VerticalContentAlignment="Center" Margin="0,0,5,0"/>
+                                        <Button x:Name="BtnRead4Reg" Content="4 Reg Oku" Command="{Binding RefreshInspectorCommand}" Style="{StaticResource PrimaryBtn}"/>
+                                    </StackPanel>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="115"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="21"/>
+                                            <RowDefinition Height="21"/>
+                                            <RowDefinition Height="21"/>
+                                            <RowDefinition Height="21"/>
+                                            <RowDefinition Height="21"/>
+                                            <RowDefinition Height="21"/>
+                                            <RowDefinition Height="21"/>
+                                            <RowDefinition Height="21"/>
+                                            <RowDefinition Height="21"/>
+                                            <RowDefinition Height="21"/>
+                                            <RowDefinition Height="21"/>
+                                            <RowDefinition Height="21"/>
+                                            <RowDefinition Height="21"/>
+                                        </Grid.RowDefinitions>
+
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Raw Hex:" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Inspector.RawHex}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextMain}"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Int16:" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Inspector.Int16}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextMain}"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="UInt16:" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Inspector.UInt16}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextMain}"/>
+                                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Int32 (ABCD):" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Inspector.Int32Abcd}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextMain}"/>
+                                        <TextBlock Grid.Row="4" Grid.Column="0" Text="Int32 (CDAB):" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                                        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Inspector.Int32Cdab}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextMain}"/>
+                                        <TextBlock Grid.Row="5" Grid.Column="0" Text="UInt32 (ABCD):" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                                        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Inspector.UInt32Abcd}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextMain}"/>
+                                        <TextBlock Grid.Row="6" Grid.Column="0" Text="Float32 (ABCD):" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                                        <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Inspector.Float32Abcd}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextAccent}" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Row="7" Grid.Column="0" Text="Float32 (CDAB):" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                                        <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding Inspector.Float32Cdab}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextAccent}" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Row="8" Grid.Column="0" Text="Float32 (DCBA):" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                                        <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding Inspector.Float32Dcba}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextMain}"/>
+                                        <TextBlock Grid.Row="9" Grid.Column="0" Text="Float32 (BADC):" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                                        <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding Inspector.Float32Badc}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextMain}"/>
+                                        <TextBlock Grid.Row="10" Grid.Column="0" Text="Float64 (ABCD):" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                                        <TextBlock Grid.Row="10" Grid.Column="1" Text="{Binding Inspector.Float64Abcd}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextMain}"/>
+                                        <TextBlock Grid.Row="11" Grid.Column="0" Text="Binary (16-bit):" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                                        <TextBlock Grid.Row="11" Grid.Column="1" Text="{Binding Inspector.Binary}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextMain}"/>
+                                        <TextBlock Grid.Row="12" Grid.Column="0" Text="ASCII:" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextMuted}"/>
+                                        <TextBlock Grid.Row="12" Grid.Column="1" Text="{Binding Inspector.Ascii}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextMain}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- ==================== TAB 2: OTOMATİK CİHAZ BULMA (2-COLUMN STRUCTURED LAYOUT) ==================== -->
+            <TabItem x:Name="TabAutoDiscovery" Header="🔍 Otomatik Cihaz Bulma">
+                <Grid Margin="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="345" MinWidth="180"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="*" MinWidth="200"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- LEFT COLUMN: STRUCTURED SCAN SETTINGS FORM CARD -->
+                    <Border Grid.Column="0" Style="{StaticResource SubCardBorder}" Padding="12">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                <Button x:Name="BtnStartDiscovery" Content="▶ Taramayı Başlat"
+                                        Command="{Binding StartDeviceDiscoveryCommand}"
+                                        Style="{StaticResource SuccessBtn}"
+                                        Padding="12,7"
+                                        FontSize="13"
+                                        Visibility="{Binding IsDiscoveringDevices, Converter={StaticResource InverseBoolToVis}}"/>
+                                <Button x:Name="BtnCancelDiscovery" Content="⏹ Taramayı Durdur"
+                                        Command="{Binding CancelDeviceDiscoveryCommand}"
+                                        Style="{StaticResource DangerBtn}"
+                                        Padding="12,7"
+                                        FontSize="13"
+                                        Visibility="{Binding IsDiscoveringDevices, Converter={StaticResource BoolToVis}}"/>
+
+                                <ProgressBar Value="{Binding DiscoveryProgressPercent}" Maximum="100" Height="9" Margin="0,8,0,4"/>
+                                <TextBlock Text="{Binding DiscoveryProgressText}" Foreground="{DynamicResource TextMain}" FontSize="11.5" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblDiscSettingsTitle" Text="⚙️ Tarama Parametreleri" FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,10"/>
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblDiscMode" Grid.Column="0" Text="Tarama Türü:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding DiscoveryModes}" SelectedItem="{Binding SelectedDiscoveryMode}" Height="26" VerticalContentAlignment="Center"/>
+                                    </Grid>
+
+                                    <Separator Background="{DynamicResource BorderCard}" Margin="0,2,0,10"/>
+
+                                    <!-- SERIAL RTU/ASCII FORM GROUP (INDIVIDUAL CHECKBOXES FOR BAUDS, DATA BITS, PARITY, STOP BITS) -->
+                                    <StackPanel Visibility="{Binding SelectedDiscoveryMode, Converter={StaticResource EnumVis}, ConverterParameter='Seri Port (RTU / ASCII)|Serial Port (RTU / ASCII)'}">
+                                        <Grid Margin="0,0,0,7">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="COM Port:" VerticalAlignment="Center"/>
+                                            <ComboBox Grid.Column="1" ItemsSource="{Binding DiscoveryComPortOptions}" SelectedItem="{Binding SelectedDiscoveryComPort}" Height="25" VerticalContentAlignment="Center" Margin="0,0,4,0"/>
+                                            <Button Grid.Column="2" Content="↻" Command="{Binding RefreshComPortsCommand}" Style="{StaticResource SecondaryBtn}" Padding="7,2"/>
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="105"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="LblDiscSerialProto" Grid.Column="0" Text="Seri Protokol:" VerticalAlignment="Center"/>
+                                            <ComboBox Grid.Column="1" ItemsSource="{Binding SerialDiscoveryTransports}" SelectedItem="{Binding DiscoverySerialTransport}" Height="25" VerticalContentAlignment="Center"/>
+                                        </Grid>
+
+                                        <!-- Individual Baud Rates Selection -->
+                                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,0,7">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,5">
+                                                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                                        <Button x:Name="BtnDiscBaudAll" Content="Tümü" Command="{Binding SelectAllBaudsCommand}" Style="{StaticResource SecondaryBtn}" Padding="6,1" FontSize="10.5" Margin="0,0,3,0"/>
+                                                        <Button x:Name="BtnDiscBaudCommon" Content="Yaygın" Command="{Binding SelectCommonBaudsCommand}" Style="{StaticResource SecondaryBtn}" Padding="6,1" FontSize="10.5"/>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="LblDiscBauds" Text="Baud Hızları:" FontWeight="SemiBold" Foreground="{DynamicResource TextAccent}" VerticalAlignment="Center"/>
+                                                </DockPanel>
+                                                <UniformGrid Columns="4">
+                                                    <CheckBox Content="1200" IsChecked="{Binding ScanBaud1200}" Foreground="{DynamicResource TextMain}" Margin="0,2,4,2"/>
+                                                    <CheckBox Content="2400" IsChecked="{Binding ScanBaud2400}" Foreground="{DynamicResource TextMain}" Margin="0,2,4,2"/>
+                                                    <CheckBox Content="4800" IsChecked="{Binding ScanBaud4800}" Foreground="{DynamicResource TextMain}" Margin="0,2,4,2"/>
+                                                    <CheckBox Content="9600" IsChecked="{Binding ScanBaud9600}" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" Margin="0,2,0,2"/>
+                                                    <CheckBox Content="19200" IsChecked="{Binding ScanBaud19200}" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" Margin="0,2,4,2"/>
+                                                    <CheckBox Content="38400" IsChecked="{Binding ScanBaud38400}" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" Margin="0,2,4,2"/>
+                                                    <CheckBox Content="57600" IsChecked="{Binding ScanBaud57600}" Foreground="{DynamicResource TextMain}" Margin="0,2,4,2"/>
+                                                    <CheckBox Content="115200" IsChecked="{Binding ScanBaud115200}" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" Margin="0,2,0,2"/>
+                                                </UniformGrid>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- Individual Data Bits, Parity & Stop Bits Selection -->
+                                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,0,7">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,5">
+                                                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                                        <Button x:Name="BtnDiscFrameAll" Content="Tümü" Command="{Binding SelectAllFramingsCommand}" Style="{StaticResource SecondaryBtn}" Padding="6,1" FontSize="10.5" Margin="0,0,3,0"/>
+                                                        <Button x:Name="BtnDiscFrameStd" Content="Standart" Command="{Binding SelectStandardFramingsCommand}" Style="{StaticResource SecondaryBtn}" Padding="6,1" FontSize="10.5"/>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="LblDiscFraming" Text="Çerçeve Seçenekleri:" FontWeight="SemiBold" Foreground="{DynamicResource TextAccent}" VerticalAlignment="Center"/>
+                                                </DockPanel>
+
+                                                <Grid Margin="0,2,0,4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="78"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock x:Name="LblDiscDataBits" Grid.Column="0" Text="Data Bit:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                        <CheckBox Content="8 Bit" IsChecked="{Binding ScanDataBits8}" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" Margin="0,0,14,0"/>
+                                                        <CheckBox Content="7 Bit" IsChecked="{Binding ScanDataBits7}" Foreground="{DynamicResource TextMain}"/>
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <Grid Margin="0,2,0,4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="78"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock x:Name="LblDiscParity" Grid.Column="0" Text="Parity:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                        <CheckBox Content="None" IsChecked="{Binding ScanParityNone}" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" Margin="0,0,12,0"/>
+                                                        <CheckBox Content="Even" IsChecked="{Binding ScanParityEven}" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" Margin="0,0,12,0"/>
+                                                        <CheckBox Content="Odd" IsChecked="{Binding ScanParityOdd}" Foreground="{DynamicResource TextMain}"/>
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <Grid Margin="0,2,0,0">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="78"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock x:Name="LblDiscStopBits" Grid.Column="0" Text="Stop Bit:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                        <CheckBox Content="1 Bit" IsChecked="{Binding ScanStopBits1}" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" Margin="0,0,14,0"/>
+                                                        <CheckBox Content="2 Bit" IsChecked="{Binding ScanStopBits2}" Foreground="{DynamicResource TextMain}"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <!-- TCP / NETWORK FORM GROUP -->
+                                    <StackPanel Visibility="{Binding SelectedDiscoveryMode, Converter={StaticResource EnumVis}, ConverterParameter='Ağ / TCP (IP Aralığı &amp; Port)|Network / TCP (IP Range &amp; Port)'}">
+                                        <Grid Margin="0,0,0,7">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="110"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="LblDiscStartIp" Grid.Column="0" Text="Başlangıç IP:" VerticalAlignment="Center"/>
+                                            <TextBox Grid.Column="1" Text="{Binding DiscoveryStartIp}" Height="25" Padding="4,2" VerticalContentAlignment="Center"/>
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,7">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="110"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="LblDiscEndIp" Grid.Column="0" Text="Bitiş IP:" VerticalAlignment="Center"/>
+                                            <TextBox Grid.Column="1" Text="{Binding DiscoveryEndIp}" Height="25" Padding="4,2" VerticalContentAlignment="Center"/>
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,7">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="110"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="LblDiscQuickIp" Grid.Column="0" Text="Hızlı IP Seçimi:" VerticalAlignment="Center"/>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                <Button x:Name="BtnLocalSubnet" Content="Yerel Alt Ağ" Command="{Binding UseLocalSubnetForDiscoveryCommand}" Style="{StaticResource SecondaryBtn}" Padding="8,3" Margin="0,0,5,0"/>
+                                                <Button Content="Localhost" Command="{Binding UseLocalhostForDiscoveryCommand}" Style="{StaticResource SecondaryBtn}" Padding="8,3"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,7">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="110"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="LblDiscPorts" Grid.Column="0" Text="TCP Portları:" VerticalAlignment="Center"/>
+                                            <TextBox Grid.Column="1" Text="{Binding DiscoveryPortsText}" Height="25" Padding="4,2" VerticalContentAlignment="Center"/>
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,7">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="110"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="LblDiscTcpProto" Grid.Column="0" Text="Ağ Protokolü:" VerticalAlignment="Center"/>
+                                            <ComboBox Grid.Column="1" ItemsSource="{Binding TcpDiscoveryTransports}" SelectedItem="{Binding DiscoveryTcpTransport}" Height="25" VerticalContentAlignment="Center"/>
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <Separator Background="{DynamicResource BorderCard}" Margin="0,4,0,10"/>
+
+                                    <!-- COMMON PROBE OPTIONS -->
+                                    <Grid Margin="0,0,0,7">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="55"/>
+                                            <ColumnDefinition Width="24"/>
+                                            <ColumnDefinition Width="55"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblDiscSlaveRange" Grid.Column="0" Text="Slave ID Aralığı:" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" Text="{Binding DiscoveryStartUnitId}" Height="25" Padding="4,2" VerticalContentAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="—" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="3" Text="{Binding DiscoveryEndUnitId}" Height="25" Padding="4,2" VerticalContentAlignment="Center"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,7">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblDiscProbeAddr" Grid.Column="0" Text="Test Adresi:" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" Text="{Binding DiscoveryProbeAddress}" Height="25" Padding="4,2" VerticalContentAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="(0-based)" Foreground="{DynamicResource TextMuted}" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblDiscTimeout" Grid.Column="0" Text="Zaman Aşımı:" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" Text="{Binding DiscoveryTimeoutMs}" Height="25" Padding="4,2" VerticalContentAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="ms" Foreground="{DynamicResource TextMuted}" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                    </Grid>
+
+                                    <CheckBox x:Name="ChkStopOnFirst" Content="İlk bulunan cihazda taramayı durdur"
+                                              IsChecked="{Binding DiscoveryStopOnFirst}"
+                                              FontWeight="SemiBold"
+                                              Foreground="{DynamicResource TextMain}"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Resizable Vertical Splitter -->
+                    <GridSplitter Grid.Column="1" Style="{StaticResource VerticalSplitterStyle}"/>
+
+                    <!-- RIGHT COLUMN: COMPACT DISCOVERED DEVICES LIST -->
+                    <Border Grid.Column="2" Style="{StaticResource SubCardBorder}" Padding="10">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <Border Background="#0284C7" CornerRadius="4" Padding="8,2" DockPanel.Dock="Right">
+                                    <TextBlock Text="{Binding DiscoveredDevices.Count}" Foreground="White" FontWeight="Bold" FontSize="12"/>
+                                </Border>
+                                <TextBlock x:Name="LblFoundDevicesTitle" Text="📡 Bulunan Cihazlar" FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextAccent}" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <DataGrid ItemsSource="{Binding DiscoveredDevices}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn x:Name="ColDiscEndpoint" Header="Uç Nokta" Binding="{Binding EndpointDisplay}" Width="115" FontWeight="Bold"/>
+                                    <DataGridTextColumn x:Name="ColDiscParams" Header="Parametreler" Binding="{Binding ParametersDisplay}" Width="135"/>
+                                    <DataGridTextColumn x:Name="ColDiscId" Header="ID" Binding="{Binding UnitId}" Width="42" FontWeight="SemiBold"/>
+                                    <DataGridTextColumn x:Name="ColDiscResp" Header="Cihaz Yanıtı" Binding="{Binding ResponseDetail}" Width="165"/>
+                                    <DataGridTextColumn x:Name="ColDiscIdentity" Header="Kimlik (FC43)" Binding="{Binding DeviceIdentitySummary}" Width="*"/>
+                                    <DataGridTemplateColumn x:Name="ColDiscAction" Header="İşlem" Width="115">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="⚡ Connect / Bağlan"
+                                                        Command="{Binding DataContext.ConnectToDiscoveredDeviceCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                        CommandParameter="{Binding}"
+                                                        Style="{StaticResource SuccessBtn}"
+                                                        Padding="6,2"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ==================== TAB 3: CİHAZ KEŞFİ & ADRES TARAMA ==================== -->
+            <TabItem x:Name="TabDiscoveryScan" Header="🧭 Cihaz Keşfi &amp; Adres Tarama">
+                <Grid Margin="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="270" MinWidth="150"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="370" MinWidth="160"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="*" MinWidth="180"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- FC 43/14 Panel -->
+                    <Border Grid.Column="0" Style="{StaticResource SubCardBorder}" Padding="10">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <TextBlock x:Name="LblFc43Title" Text="FC 43 / 14 Cihaz Kimliği" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="LblFc43Desc" Text="MEI (0x2B/0x0E) kimlik sorgusu ve otomatik cihaz imza testi:" Foreground="{DynamicResource TextMuted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <Button x:Name="BtnReadFc43" Content="Cihaz Kimliğini Oku" Command="{Binding ReadDeviceIdCommand}" Style="{StaticResource PrimaryBtn}"/>
+                                <TextBlock Text="{Binding DeviceIdStatusText}" Foreground="{DynamicResource TextMain}" FontSize="11.2" FontWeight="SemiBold" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <DataGrid ItemsSource="{Binding DeviceIdRows}" AutoGenerateColumns="False" IsReadOnly="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn x:Name="ColFc43Key" Header="Alan" Binding="{Binding Key}" Width="125" FontWeight="SemiBold"/>
+                                    <DataGridTextColumn x:Name="ColFc43Val" Header="Değer" Binding="{Binding Value}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Resizable Vertical Splitter 1 -->
+                    <GridSplitter Grid.Column="1" Style="{StaticResource VerticalSplitterStyle}"/>
+
+                    <!-- SunSpec Scanner Panel -->
+                    <Border Grid.Column="2" Style="{StaticResource SubCardBorder}" Padding="10">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="145"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                                <TextBlock x:Name="LblSunSpecTitle" Text="SunSpec Model Tarayıcı ('SunS')" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="LblSunSpecDesc" Text="Solar PV İnverter ve SunSpec uyumlu Enerji Analizörlerinde 40000/50000/0 adresindeki 'SunS' model zincirini çözer:" Foreground="{DynamicResource TextMuted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="LblSunSpecBase" Text="Taban Adres:" Foreground="{DynamicResource TextMain}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                    <TextBox Text="{Binding SunSpecBaseAddressText}" Width="65" Height="24" Padding="3,2" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnScanSunSpec" Content="SunSpec Tara" Command="{Binding ScanSunSpecCommand}" Style="{StaticResource PrimaryBtn}"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding SunSpecSummaryText}" Foreground="{DynamicResource TextAccent}" FontSize="11.5" FontWeight="SemiBold" Margin="0,5,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <DataGrid Grid.Row="1" ItemsSource="{Binding SunSpecModels}" SelectedItem="{Binding SelectedSunSpecModel}" AutoGenerateColumns="False" IsReadOnly="True" Margin="0,0,0,6">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Model" Binding="{Binding ModelId}" Width="55" FontWeight="Bold"/>
+                                    <DataGridTextColumn Header="Addr" Binding="{Binding StartAddress}" Width="58"/>
+                                    <DataGridTextColumn Header="Len" Binding="{Binding Length}" Width="50"/>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding ModelName}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <DataGrid Grid.Row="2" ItemsSource="{Binding SelectedSunSpecModel.Points}" AutoGenerateColumns="False" IsReadOnly="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Point" Binding="{Binding Name}" Width="115"/>
+                                    <DataGridTextColumn Header="Addr" Binding="{Binding Address}" Width="50"/>
+                                    <DataGridTextColumn Header="Raw" Binding="{Binding RawValue}" Width="80"/>
+                                    <DataGridTextColumn Header="Scaled" Binding="{Binding ScaledValue}" Width="70" FontWeight="Bold"/>
+                                    <DataGridTextColumn Header="Unit" Binding="{Binding Unit}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+
+                    <!-- Resizable Vertical Splitter 2 -->
+                    <GridSplitter Grid.Column="3" Style="{StaticResource VerticalSplitterStyle}"/>
+
+                    <!-- Address Scanner (Auto-Scan) -->
+                    <Border Grid.Column="4" Style="{StaticResource SubCardBorder}" Padding="10">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <TextBlock x:Name="LblAutoScanTitle" Text="Register Adres Tarayıcı (Auto-Scan)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,6"/>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <ComboBox ItemsSource="{Binding ScanAreas}" SelectedItem="{Binding ScanArea}" Width="125" Height="24" Margin="0,0,5,0" VerticalContentAlignment="Center"/>
+                                    <TextBlock x:Name="LblScanStart" Text="Baş:" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                    <TextBox Text="{Binding ScanStartAddress}" Width="52" Height="24" Padding="3,2" Margin="0,0,5,0"/>
+                                    <TextBlock x:Name="LblScanEnd" Text="Bit:" VerticalAlignment="Center" Margin="0,0,3,0"/>
+                                    <TextBox Text="{Binding ScanEndAddress}" Width="52" Height="24" Padding="3,2" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnStartAutoScan" Content="▶ Tara" Command="{Binding StartAutoScanCommand}" Style="{StaticResource SuccessBtn}" Visibility="{Binding IsScanning, Converter={StaticResource InverseBoolToVis}}" Margin="0,0,4,0"/>
+                                    <Button x:Name="BtnCancelAutoScan" Content="⏹ Durdur" Command="{Binding CancelAutoScanCommand}" Style="{StaticResource DangerBtn}" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"/>
+                                </WrapPanel>
+                                <ProgressBar Value="{Binding ScanProgressPercent}" Maximum="100" Height="8" Margin="0,0,0,4"/>
+                                <TextBlock Text="{Binding ScanProgressText}" Foreground="{DynamicResource TextMain}" FontSize="11.5" FontWeight="SemiBold"/>
+                            </StackPanel>
+
+                            <DataGrid ItemsSource="{Binding AutoScanEntries}" AutoGenerateColumns="False" IsReadOnly="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn x:Name="ColScanAddr" Header="Adres" Binding="{Binding Address}" Width="65" FontFamily="Consolas" FontWeight="SemiBold"/>
+                                    <DataGridTextColumn x:Name="ColScanStatus" Header="Durum" Binding="{Binding Status}" Width="95"/>
+                                    <DataGridTextColumn x:Name="ColScanDetail" Header="Detay / Değer" Binding="{Binding Detail}" Width="*" FontFamily="Consolas"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ==================== TAB 4: HEX SNIFFER ==================== -->
+            <TabItem x:Name="TabSniffer" Header="📡 Hex Sniffer">
+                <Grid Margin="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Style="{StaticResource SubCardBorder}" Margin="0,0,0,6">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="LblSnifferDir" Text="Yön:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <ComboBox ItemsSource="{Binding SnifferFilterOptions}" SelectedItem="{Binding SnifferDirectionFilter}" Width="85" Height="25" Margin="0,0,10,0" VerticalContentAlignment="Center"/>
+                            <TextBlock x:Name="LblSnifferSearch" Text="Paket Ara:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBox Text="{Binding SnifferSearchText, UpdateSourceTrigger=PropertyChanged}" Width="200" Height="25" Padding="4,2" Margin="0,0,10,0"/>
+                            <ToggleButton x:Name="TglSnifferPause" Content="⏸ Duraklat" IsChecked="{Binding IsSnifferPaused}" Padding="10,3" Margin="0,0,6,0"/>
+                            <Button x:Name="BtnSnifferClear" Content="🗑 Temizle" Command="{Binding ClearSnifferCommand}" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0"/>
+                            <Button x:Name="BtnSnifferExport" Content="💾 Dışa Aktar (CSV/TXT)" Click="ExportSniffer_Click" Style="{StaticResource PrimaryBtn}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <DataGrid Grid.Row="1"
+                              ItemsSource="{Binding FilteredSnifferFrames}"
+                              AutoGenerateColumns="False"
+                              IsReadOnly="True"
+                              FontFamily="Consolas">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn x:Name="ColSniffTime" Header="Zaman" Binding="{Binding TimestampFormatted}" Width="100"/>
+                            <DataGridTemplateColumn x:Name="ColSniffDir" Header="Yön" Width="52">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{Binding Direction, Converter={StaticResource DirBrush}}" CornerRadius="3" Padding="5,1" HorizontalAlignment="Center">
+                                            <TextBlock Text="{Binding DirectionText}" Foreground="White" FontWeight="Bold"/>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn x:Name="ColSniffProto" Header="Protokol" Binding="{Binding TransportKind}" Width="75"/>
+                            <DataGridTextColumn Header="ID" Binding="{Binding UnitId}" Width="40"/>
+                            <DataGridTextColumn x:Name="ColSniffHeader" Header="Başlık" Binding="{Binding HeaderHex}" Width="140"/>
+                            <DataGridTextColumn Header="PDU" Binding="{Binding PduHex}" Width="185"/>
+                            <DataGridTextColumn Header="CRC/LRC" Binding="{Binding ChecksumHex}" Width="70"/>
+                            <DataGridTextColumn x:Name="ColSniffRaw" Header="Tam Ham Hex" Binding="{Binding HexString}" Width="240"/>
+                            <DataGridTextColumn x:Name="ColSniffSummary" Header="Özet" Binding="{Binding Summary}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- ==================== TAB 5: TREND GRAFİĞİ VE VERİ KAYDI ==================== -->
+            <TabItem x:Name="TabTrendLog" Header="📈 Trend ve Veri Kaydı">
+                <Grid Margin="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Style="{StaticResource SubCardBorder}" Margin="0,0,0,6">
+                        <WrapPanel VerticalAlignment="Center">
+                            <CheckBox Content="CSV:" IsChecked="{Binding EnableCsvLog}" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBox Text="{Binding CsvLogPath}" Width="230" Height="25" Padding="4,2" Margin="0,0,10,0"/>
+                            <CheckBox Content="SQLite:" IsChecked="{Binding EnableSqliteLog}" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBox Text="{Binding SqliteLogPath}" Width="230" Height="25" Padding="4,2" Margin="0,0,10,0"/>
+
+                            <Button x:Name="BtnToggleLogging" Command="{Binding ToggleLoggingCommand}" Style="{StaticResource SuccessBtn}" Content="⏺ Kaydı Başlat" Margin="0,0,6,0"/>
+                            <Button x:Name="BtnClearTrend" Content="🗑 Grafiği Temizle" Command="{Binding ClearTrendCommand}" Style="{StaticResource SecondaryBtn}"/>
+                        </WrapPanel>
+                    </Border>
+
+                    <sp:WpfPlot Grid.Row="1" x:Name="TrendPlot"/>
+                </Grid>
+            </TabItem>
+
+            <!-- ==================== TAB 6: ALARMLAR VE SİSTEM GÜNLÜĞÜ ==================== -->
+            <TabItem x:Name="TabAlarmsLogs" Header="🔔 Alarmlar ve Günlük">
+                <Grid Margin="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.2*" MinWidth="160"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="*" MinWidth="160"/>
+                    </Grid.ColumnDefinitions>
+
+                    <DockPanel Grid.Column="0">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <Button x:Name="BtnClearAlarms" Content="🗑 Temizle" Command="{Binding ClearAlarmsCommand}" Style="{StaticResource SecondaryBtn}" DockPanel.Dock="Right"/>
+                            <TextBlock x:Name="LblAlarmHistoryTitle" Text="Alarm Geçmişi" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextAccent}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DataGrid ItemsSource="{Binding AlarmHistory}" AutoGenerateColumns="False" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn x:Name="ColAlarmTime" Header="Zaman" Binding="{Binding TimestampFormatted}" Width="140"/>
+                                <DataGridTextColumn x:Name="ColAlarmTag" Header="Etiket" Binding="{Binding RegisterName}" Width="135" FontWeight="SemiBold"/>
+                                <DataGridTextColumn x:Name="ColAlarmVal" Header="Değer" Binding="{Binding Value, StringFormat=0.###}" Width="70" FontWeight="Bold"/>
+                                <DataGridTextColumn x:Name="ColAlarmState" Header="Durum" Binding="{Binding State}" Width="85"/>
+                                <DataGridTextColumn x:Name="ColAlarmMsg" Header="Mesaj" Binding="{Binding Message}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+
+                    <!-- Resizable Vertical Splitter -->
+                    <GridSplitter Grid.Column="1" Style="{StaticResource VerticalSplitterStyle}"/>
+
+                    <DockPanel Grid.Column="2">
+                        <TextBlock x:Name="LblSystemLogTitle" DockPanel.Dock="Top" Text="Sistem ve İletişim Günlüğü" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,8"/>
+                        <ListBox ItemsSource="{Binding SystemLogs}"
+                                 Background="{DynamicResource DgBg}"
+                                 Foreground="{DynamicResource TextMain}"
+                                 FontFamily="Consolas"
+                                 FontSize="11.5"
+                                 BorderBrush="{DynamicResource BorderCard}"
+                                 BorderThickness="1"/>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ==================== TAB 7: TEMA - DİL - YARDIM (GCODE2PLC / TIAGENT STİLİ) ==================== -->
+            <TabItem x:Name="TabThemeLangHelp" Header="🎨 Tema-Dil-Yardım">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="10" MaxWidth="980" HorizontalAlignment="Left">
+                        <!-- 1. Görünüm, Tema, Üstte, Yardım ve Dil Seçimi -->
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10" Padding="14,12">
+                            <StackPanel>
+                                <TextBlock x:Name="LblThemeSectionTitle" Text="🎨 Görünüm, Tema &amp; Pencere Davranışı" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,10"/>
+
+                                <Border Style="{StaticResource SubCardBorder}" Padding="12,8" Margin="0,0,0,8">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="LblAppearance" Text="Görünüm &amp; Tema:" Width="150" Foreground="{DynamicResource TextMuted}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <Button x:Name="BtnThemeLight" Style="{StaticResource MiniThemeButton}" Content="☀️ Açık" Width="105" Height="30" Padding="4,0" Margin="0,0,8,0" Click="BtnThemeLight_Click"/>
+                                        <Button x:Name="BtnThemeDark" Style="{StaticResource MiniThemeButton}" Content="🌙 Koyu" Width="105" Height="30" Padding="4,0" Margin="0,0,8,0" Click="BtnThemeDark_Click"/>
+                                        <Button x:Name="BtnToggleTopmost" Style="{StaticResource MiniThemeButton}" Content="📌 Üstte" Width="118" Height="30" Padding="4,0" Margin="0,0,8,0" Click="BtnToggleTopmost_Click"/>
+                                        <Button x:Name="BtnHeaderHelp" Style="{StaticResource MiniThemeButton}" Content="? Yardım" Width="125" Height="30" Padding="4,0" Click="BtnHeaderHelp_Click"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 2. Arayüz Dili Seçimi -->
+                                <Border Style="{StaticResource SubCardBorder}" Padding="12,8">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="LblLanguage" Text="Arayüz Dili:" Width="150" Foreground="{DynamicResource TextMuted}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <ComboBox x:Name="CmbLanguage" Height="28" Width="165" FontSize="12" Background="#FFFFFF" Foreground="#0F172A" VerticalAlignment="Center"
+                                                  SelectionChanged="CmbLanguage_SelectionChanged">
+                                            <ComboBoxItem x:Name="CmbItemTr" Content="🇹🇷 Türkçe" Tag="tr"/>
+                                            <ComboBoxItem x:Name="CmbItemEn" Content="🇬🇧 English" Tag="en"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 3. Hızlı Kullanım Kılavuzu & Modbus Adres Yorumlama Özeti -->
+                        <Border Style="{StaticResource CardBorder}" Padding="14,12" Margin="0,0,0,10">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <Button x:Name="BtnOpenRichHelp"
+                                            Content="📖 Detaylı Yardım Penceresini Aç (TR / EN)"
+                                            Style="{StaticResource PrimaryBtn}"
+                                            Padding="12,5"
+                                            DockPanel.Dock="Right"
+                                            Click="BtnHeaderHelp_Click"/>
+                                    <TextBlock x:Name="LblHelpGuideTitle"
+                                               Text="📘 Modbus Finder-Tester — Hızlı Yardım &amp; Modbus Adreslerini Yorumlama Kılavuzu"
+                                               FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextAccent}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <TextBlock x:Name="TxtHelpGuideBody" FontFamily="Consolas" FontSize="11.8" Foreground="{DynamicResource TextMain}" TextWrapping="Wrap" LineHeight="19"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 4. İletişim & Geliştirici Bilgisi -->
+                        <Border Style="{StaticResource CardBorder}" Padding="14,10">
+                            <DockPanel>
+                                <TextBlock Text="🌐 asriakdeniz@gmail.com - www.asriakdeniz.com"
+                                           FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextAccent}"
+                                           VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

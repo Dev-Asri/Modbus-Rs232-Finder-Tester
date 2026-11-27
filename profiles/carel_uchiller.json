@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "1.0",
+  "profileId": "carel-uchiller-v1",
+  "deviceInfo": {
+    "name": "Carel μCHILLER (CFM Kılavuz Örneği)",
+    "vendorName": "Carel",
+    "productCode": "uCHILLER",
+    "revision": "1.0",
+    "autoMatchFc43": false
+  },
+  "defaults": {
+    "addressBase": 0,
+    "byteOrder": "ABCD",
+    "pollIntervalMs": 1000,
+    "timeoutMs": 1000,
+    "retryCount": 2
+  },
+  "registers": [
+    {
+      "id": "u059_remote_on_off_logic",
+      "name": "U059 Remote ON/OFF Giriş Mantığı",
+      "area": "Coil",
+      "functionCode": 1,
+      "writeFunctionCode": 5,
+      "address": 10,
+      "length": 1,
+      "dataType": "Bool",
+      "access": "ReadWrite",
+      "description": "CS010 — Remote ON/OFF: input logic (0=NO, 1=NC, Varsayılan: 1)"
+    },
+    {
+      "id": "hc17_id2_config_circuit2",
+      "name": "Hc17 ID2 Yapılandırması (Devre 2)",
+      "area": "HoldingRegister",
+      "functionCode": 3,
+      "writeFunctionCode": 6,
+      "address": 300,
+      "length": 1,
+      "dataType": "Int16",
+      "byteOrder": "ABCD",
+      "scale": 1.0,
+      "offset": 0.0,
+      "access": "ReadWrite",
+      "minValue": 0,
+      "maxValue": 10,
+      "description": "HR300 (INT) — ID2 configuration (Circuit 2), Varsayılan: 2"
+    },
+    {
+      "id": "setc_cooling_setpoint",
+      "name": "SEtC Soğutma Set Noktası",
+      "area": "HoldingRegister",
+      "functionCode": 3,
+      "writeFunctionCode": 16,
+      "address": 307,
+      "length": 2,
+      "dataType": "Float32",
+      "byteOrder": "ABCD",
+      "scale": 1.0,
+      "offset": 0.0,
+      "unit": "°C",
+      "access": "ReadWrite",
+      "description": "HR307 (2R / REAL) — Cooling set point (Float AB CD, Varsayılan: 7.0 °C)"
+    }
+  ]
+}

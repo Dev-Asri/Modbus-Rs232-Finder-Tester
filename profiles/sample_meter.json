@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "1.0",
+  "profileId": "ornek-enerji-analizoru-v1",
+  "deviceInfo": {
+    "name": "Örnek Enerji Analizörü PM-100",
+    "vendorName": "SampleCorp",
+    "productCode": "PM-100",
+    "revision": "1.0",
+    "autoMatchFc43": true
+  },
+  "defaults": {
+    "addressBase": 0,
+    "byteOrder": "ABCD",
+    "pollIntervalMs": 1000,
+    "timeoutMs": 1000,
+    "retryCount": 2
+  },
+  "registers": [
+    {
+      "id": "temp_motor",
+      "name": "Motor Sıcaklığı",
+      "area": "HoldingRegister",
+      "functionCode": 3,
+      "address": 0,
+      "length": 2,
+      "dataType": "Float32",
+      "byteOrder": "ABCD",
+      "scale": 1.0,
+      "offset": 0.0,
+      "unit": "°C",
+      "access": "ReadOnly",
+      "alarmLow": 0.0,
+      "alarmHigh": 85.0,
+      "description": "Gövde PT100 sıcaklık sensörü"
+    },
+    {
+      "id": "voltage_l1",
+      "name": "Faz L1 Gerilimi",
+      "area": "InputRegister",
+      "functionCode": 4,
+      "address": 10,
+      "length": 1,
+      "dataType": "UInt16",
+      "byteOrder": "ABCD",
+      "scale": 0.1,
+      "offset": 0.0,
+      "unit": "V",
+      "access": "ReadOnly",
+      "alarmLow": 200.0,
+      "alarmHigh": 250.0,
+      "description": "Ham değer 2314 -> 231.4 V"
+    },
+    {
+      "id": "status_word",
+      "name": "Cihaz Durum Biti",
+      "area": "HoldingRegister",
+      "functionCode": 3,
+      "address": 20,
+      "length": 1,
+      "dataType": "Binary",
+      "access": "ReadOnly",
+      "bitLabels": {
+        "0": "Çalışıyor",
+        "1": "Hata Var",
+        "2": "Aşırı Sıcaklık"
+      }
+    },
+    {
+      "id": "setpoint_rpm",
+      "name": "Hedef Devir",
+      "area": "HoldingRegister",
+      "functionCode": 3,
+      "writeFunctionCode": 6,
+      "address": 30,
+      "length": 1,
+      "dataType": "UInt16",
+      "scale": 1.0,
+      "offset": 0.0,
+      "unit": "RPM",
+      "access": "ReadWrite",
+      "minValue": 0,
+      "maxValue": 3000
+    }
+  ]
+}

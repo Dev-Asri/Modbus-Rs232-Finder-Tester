@@ -1,0 +1,24 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Core/">
+    <Project Path="src/Core/ModbusStudio.Core.csproj" />
+  </Folder>
+  <Folder Name="/src/Discovery/">
+    <Project Path="src/Discovery/ModbusStudio.Discovery.csproj" />
+  </Folder>
+  <Folder Name="/src/Persistence/">
+    <Project Path="src/Persistence/ModbusStudio.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/src/Simulator/">
+    <Project Path="src/Simulator/ModbusStudio.Simulator.csproj" />
+  </Folder>
+  <Folder Name="/src/Transport/">
+    <Project Path="src/Transport/ModbusStudio.Transport.csproj" />
+  </Folder>
+  <Folder Name="/src/UI/">
+    <Project Path="src/UI/ModbusStudio.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ModbusStudio.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,129 @@
+<Window x:Class="ModbusStudio.UI.Views.ImportWizardWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CSV / Excel (.xlsx) Cihaz Şablon İçe Aktarıcı"
+        Height="680" Width="960"
+        WindowStartupLocation="CenterOwner"
+        Background="#F8FAFC">
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- File selection & Metadata -->
+        <Border Grid.Row="0" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <TextBox Grid.Row="0" Grid.Column="0" Text="{Binding FilePath}" IsReadOnly="True" VerticalContentAlignment="Center" Padding="6,4" Margin="0,0,8,0"/>
+                <Button Grid.Row="0" Grid.Column="1" Content="Dosya Seç (.csv / .xlsx)" Click="BrowseFile_Click" Padding="12,5" Margin="0,0,8,0" Background="#0284C7" Foreground="White" BorderThickness="0"/>
+                <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" Margin="0,0,8,0">
+                    <TextBlock Text="Sayfa:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <ComboBox ItemsSource="{Binding SheetNames}" SelectedItem="{Binding SelectedSheet}" Width="140" VerticalContentAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Grid.Row="0" Grid.Column="3" Orientation="Horizontal">
+                    <TextBlock Text="Kaynak Adres Tabanı:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox SelectedIndex="{Binding SourceAddressBase}" Width="110" VerticalContentAlignment="Center">
+                        <ComboBoxItem Content="0-Tabanlı"/>
+                        <ComboBoxItem Content="1-Tabanlı"/>
+                    </ComboBox>
+                </StackPanel>
+
+                <WrapPanel Grid.Row="1" Grid.ColumnSpan="4" Margin="0,10,0,0">
+                    <TextBlock Text="Cihaz Adı:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBox Text="{Binding DeviceName}" Width="210" Padding="4" Margin="0,0,12,0"/>
+                    <TextBlock Text="Üretici:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBox Text="{Binding VendorName}" Width="140" Padding="4" Margin="0,0,12,0"/>
+                    <TextBlock Text="Ürün Kodu:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBox Text="{Binding ProductCode}" Width="130" Padding="4"/>
+                </WrapPanel>
+            </Grid>
+        </Border>
+
+        <!-- Column Mapping -->
+        <Border Grid.Row="1" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,10">
+            <UniformGrid Columns="4" Rows="3">
+                <StackPanel Margin="4">
+                    <TextBlock Text="Adres *" FontWeight="SemiBold" Margin="0,0,0,2"/>
+                    <ComboBox ItemsSource="{Binding AvailableColumns}" SelectedItem="{Binding AddressColumn}"/>
+                </StackPanel>
+                <StackPanel Margin="4">
+                    <TextBlock Text="Etiket Adı *" FontWeight="SemiBold" Margin="0,0,0,2"/>
+                    <ComboBox ItemsSource="{Binding AvailableColumns}" SelectedItem="{Binding NameColumn}"/>
+                </StackPanel>
+                <StackPanel Margin="4">
+                    <TextBlock Text="Alan / FC" Margin="0,0,0,2"/>
+                    <ComboBox ItemsSource="{Binding OptionalColumns}" SelectedItem="{Binding AreaColumn}"/>
+                </StackPanel>
+                <StackPanel Margin="4">
+                    <TextBlock Text="Veri Tipi" Margin="0,0,0,2"/>
+                    <ComboBox ItemsSource="{Binding OptionalColumns}" SelectedItem="{Binding DataTypeColumn}"/>
+                </StackPanel>
+                <StackPanel Margin="4">
+                    <TextBlock Text="Bayt Sırası" Margin="0,0,0,2"/>
+                    <ComboBox ItemsSource="{Binding OptionalColumns}" SelectedItem="{Binding ByteOrderColumn}"/>
+                </StackPanel>
+                <StackPanel Margin="4">
+                    <TextBlock Text="Ölçek (Scale)" Margin="0,0,0,2"/>
+                    <ComboBox ItemsSource="{Binding OptionalColumns}" SelectedItem="{Binding ScaleColumn}"/>
+                </StackPanel>
+                <StackPanel Margin="4">
+                    <TextBlock Text="Ofset" Margin="0,0,0,2"/>
+                    <ComboBox ItemsSource="{Binding OptionalColumns}" SelectedItem="{Binding OffsetColumn}"/>
+                </StackPanel>
+                <StackPanel Margin="4">
+                    <TextBlock Text="Birim" Margin="0,0,0,2"/>
+                    <ComboBox ItemsSource="{Binding OptionalColumns}" SelectedItem="{Binding UnitColumn}"/>
+                </StackPanel>
+                <StackPanel Margin="4">
+                    <TextBlock Text="Erişim (RO/RW)" Margin="0,0,0,2"/>
+                    <ComboBox ItemsSource="{Binding OptionalColumns}" SelectedItem="{Binding AccessColumn}"/>
+                </StackPanel>
+                <StackPanel Margin="4">
+                    <TextBlock Text="Alt Alarm" Margin="0,0,0,2"/>
+                    <ComboBox ItemsSource="{Binding OptionalColumns}" SelectedItem="{Binding AlarmLowColumn}"/>
+                </StackPanel>
+                <StackPanel Margin="4">
+                    <TextBlock Text="Üst Alarm" Margin="0,0,0,2"/>
+                    <ComboBox ItemsSource="{Binding OptionalColumns}" SelectedItem="{Binding AlarmHighColumn}"/>
+                </StackPanel>
+                <StackPanel Margin="4">
+                    <TextBlock Text="Açıklama" Margin="0,0,0,2"/>
+                    <ComboBox ItemsSource="{Binding OptionalColumns}" SelectedItem="{Binding DescriptionColumn}"/>
+                </StackPanel>
+            </UniformGrid>
+        </Border>
+
+        <!-- Preview Grid -->
+        <DataGrid Grid.Row="2"
+                  ItemsSource="{Binding PreviewTableView}"
+                  IsReadOnly="True"
+                  AutoGenerateColumns="True"
+                  GridLinesVisibility="Horizontal"
+                  HeadersVisibility="Column"
+                  Background="White"
+                  BorderBrush="#CBD5E1"
+                  BorderThickness="1"/>
+
+        <!-- Bottom Action Bar -->
+        <DockPanel Grid.Row="3" Margin="0,10,0,0">
+            <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" Foreground="#334155" DockPanel.Dock="Left"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Right">
+                <Button Content="İptal" Click="Cancel_Click" Padding="14,6" Margin="0,0,8,0"/>
+                <Button Content="Dönüştür ve Profile Yükle" Click="ImportAndApply_Click" Padding="14,6" Background="#16A34A" Foreground="White" FontWeight="SemiBold" BorderThickness="0"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

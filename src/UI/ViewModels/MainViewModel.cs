@@ -1,0 +1,2351 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Windows;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ModbusStudio.Core.Decoding;
+using ModbusStudio.Core.Interfaces;
+using ModbusStudio.Core.Models;
+using ModbusStudio.Core.Optimization;
+using ModbusStudio.Discovery;
+using ModbusStudio.Persistence;
+using ModbusStudio.Simulator;
+using ModbusStudio.Transport;
+
+namespace ModbusStudio.UI.ViewModels;
+
+public sealed class PersistentUserSettings
+{
+    // Active Tab
+    public int SelectedTabIndex { get; set; }
+
+    // Connection & Simulator
+    public ModbusTransportKind SelectedTransport { get; set; } = ModbusTransportKind.Tcp;
+    public string Host { get; set; } = "127.0.0.1";
+    public int Port { get; set; } = 5502;
+    public string SelectedComPort { get; set; } = "COM1";
+    public int BaudRate { get; set; } = 9600;
+    public int DataBits { get; set; } = 8;
+    public ModbusParity SelectedParity { get; set; } = ModbusParity.None;
+    public ModbusStopBits SelectedStopBits { get; set; } = ModbusStopBits.One;
+    public byte UnitId { get; set; } = 1;
+    public int TimeoutMs { get; set; } = 1000;
+    public int RetryCount { get; set; } = 2;
+    public bool AutoReconnect { get; set; } = true;
+    public int SimulatorPort { get; set; } = 5502;
+
+    // Profile & Live Monitor
+    public string? ActiveProfileId { get; set; }
+    public string? ActiveProfileFilePath { get; set; }
+    public bool IsOneBasedAddressing { get; set; }
+    public int PollIntervalMs { get; set; } = 1000;
+    public bool PollOnlyFilteredRegisters { get; set; } = true;
+    public string RegisterSearchText { get; set; } = string.Empty;
+    public int RegisterAccessFilterIndex { get; set; }
+    public ModbusFunctionCode SelectedManualFunction { get; set; } = ModbusFunctionCode.ReadHoldingRegisters;
+    public int ManualAddress { get; set; }
+    public ushort ManualCount { get; set; } = 2;
+    public string ManualWriteValue { get; set; } = "100";
+    public ModbusArea InspectorArea { get; set; } = ModbusArea.HoldingRegister;
+    public int InspectorAddress { get; set; }
+
+    // Auto Device Discovery
+    public bool DiscoveryModeIsNetwork { get; set; }
+    public string SelectedDiscoveryComPort { get; set; } = "Tüm COM Portları";
+    public ModbusTransportKind DiscoverySerialTransport { get; set; } = ModbusTransportKind.Rtu;
+    public ModbusTransportKind DiscoveryTcpTransport { get; set; } = ModbusTransportKind.Tcp;
+    public bool ScanBaud1200 { get; set; }
+    public bool ScanBaud2400 { get; set; }
+    public bool ScanBaud4800 { get; set; }
+    public bool ScanBaud9600 { get; set; } = true;
+    public bool ScanBaud19200 { get; set; } = true;
+    public bool ScanBaud38400 { get; set; } = true;
+    public bool ScanBaud57600 { get; set; }
+    public bool ScanBaud115200 { get; set; } = true;
+    public bool ScanDataBits8 { get; set; } = true;
+    public bool ScanDataBits7 { get; set; }
+    public bool ScanParityNone { get; set; } = true;
+    public bool ScanParityEven { get; set; } = true;
+    public bool ScanParityOdd { get; set; }
+    public bool ScanStopBits1 { get; set; } = true;
+    public bool ScanStopBits2 { get; set; }
+    public string DiscoveryStartIp { get; set; } = "192.168.1.1";
+    public string DiscoveryEndIp { get; set; } = "192.168.1.254";
+    public string DiscoveryPortsText { get; set; } = "502, 5502, 5020";
+    public byte DiscoveryStartUnitId { get; set; } = 1;
+    public byte DiscoveryEndUnitId { get; set; } = 10;
+    public ushort DiscoveryProbeAddress { get; set; }
+    public int DiscoveryTimeoutMs { get; set; } = 250;
+    public bool DiscoveryStopOnFirst { get; set; }
+
+    // Discovery & Address Scan
+    public string SunSpecBaseAddressText { get; set; } = "40000";
+    public ModbusArea ScanArea { get; set; } = ModbusArea.HoldingRegister;
+    public int ScanStartAddress { get; set; }
+    public int ScanEndAddress { get; set; } = 50;
+
+    // Sniffer, Trend & Logging
+    public int SnifferDirectionFilterIndex { get; set; }
+    public string SnifferSearchText { get; set; } = string.Empty;
+    public bool EnableCsvLog { get; set; } = true;
+    public bool EnableSqliteLog { get; set; } = true;
+    public string CsvLogPath { get; set; } = string.Empty;
+    public string SqliteLogPath { get; set; } = string.Empty;
+}
+
+public sealed record ProfileCatalogEntry(
+    string FilePath,
+    string ProfileId,
+    string DisplayName,
+    string VendorName,
+    string ProductCode,
+    int RegisterCount,
+    string Description)
+{
+    public override string ToString() => DisplayName;
+}
+
+/// <summary>
+/// Main MVVM coordinator for connection, simulator, polling, inspector, sniffer, discovery, logging, and alarms.
+/// </summary>
+public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, IDisposable
+{
+    private int _disposed;
+    private volatile bool _isDisposing;
+    private bool _suppressCatalogSelectionLoad;
+    private bool _isLoadingSettings;
+    private string? _activeProfileFilePath;
+    public static string AppRootDirectory { get; } = ResolveAppRootDirectory();
+    private static readonly string UserSettingsFilePath = Path.Combine(AppRootDirectory, "user_settings.json");
+    private static readonly JsonSerializerOptions SettingsJsonOptions = new() { WriteIndented = true };
+    private readonly IDeviceProfileRepository _profileRepository;
+
+    private static string ResolveAppRootDirectory()
+    {
+        try
+        {
+            string? processPath = Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(processPath))
+            {
+                string exeName = Path.GetFileNameWithoutExtension(processPath);
+                if (!exeName.Equals("dotnet", StringComparison.OrdinalIgnoreCase) &&
+                    !exeName.Equals("testhost", StringComparison.OrdinalIgnoreCase))
+                {
+                    string? dir = Path.GetDirectoryName(processPath);
+                    if (!string.IsNullOrWhiteSpace(dir))
+                        return dir;
+                }
+            }
+        }
+        catch
+        {
+        }
+        return AppContext.BaseDirectory;
+    }
+
+    private static void EnsureEmbeddedProfilesExtracted()
+    {
+        try
+        {
+            string profilesDir = Path.Combine(AppRootDirectory, "profiles");
+            Directory.CreateDirectory(profilesDir);
+
+            Assembly asm = typeof(MainViewModel).Assembly;
+            const string prefix = "EmbeddedProfile.";
+            foreach (string resName in asm.GetManifestResourceNames())
+            {
+                if (!resName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                string fileName = resName[prefix.Length..];
+                if (fileName.Equals("schema.json", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                string targetPath = Path.Combine(profilesDir, fileName);
+                if (File.Exists(targetPath))
+                    continue;
+
+                using Stream? stream = asm.GetManifestResourceStream(resName);
+                if (stream is null)
+                    continue;
+
+                using FileStream fs = File.Create(targetPath);
+                stream.CopyTo(fs);
+            }
+        }
+        catch
+        {
+        }
+    }
+    private readonly TabularProfileImporter _importer;
+    private readonly DataLoggerService _dataLogger;
+    private readonly AlarmManager _alarmManager;
+    private readonly DeviceIdReader _deviceIdReader;
+    private readonly SunSpecScanner _sunSpecScanner;
+    private readonly AddressScanner _addressScanner;
+    private readonly ConnectionAutoDiscoverer _connectionDiscoverer;
+    private readonly BuiltInModbusSlave _simulator;
+
+    private IModbusTransport? _transport;
+    private CancellationTokenSource? _pollCts;
+    private CancellationTokenSource? _scanCts;
+    private CancellationTokenSource? _discoveryCts;
+    private DeviceProfile? _activeProfile;
+    private string? _matchedProfilePath;
+    private readonly List<RawFrameRecord> _allSnifferFrames = new();
+
+    public MainViewModel(
+        IDeviceProfileRepository profileRepository,
+        TabularProfileImporter importer,
+        DataLoggerService dataLogger,
+        AlarmManager alarmManager,
+        DeviceIdReader deviceIdReader,
+        SunSpecScanner sunSpecScanner,
+        AddressScanner addressScanner,
+        ConnectionAutoDiscoverer connectionDiscoverer,
+        BuiltInModbusSlave simulator)
+    {
+        _profileRepository = profileRepository;
+        _importer = importer;
+        _dataLogger = dataLogger;
+        _alarmManager = alarmManager;
+        _deviceIdReader = deviceIdReader;
+        _sunSpecScanner = sunSpecScanner;
+        _addressScanner = addressScanner;
+        _connectionDiscoverer = connectionDiscoverer;
+        _simulator = simulator;
+
+        _simulator.StatusChanged += (_, msg) => AddSystemLog(msg);
+
+        (string startIp, string endIp) = ConnectionAutoDiscoverer.SuggestLocalSubnetRange();
+        _discoveryStartIp = startIp;
+        _discoveryEndIp = endIp;
+
+        EnsureEmbeddedProfilesExtracted();
+        RefreshComPorts();
+        RefreshProfileCatalog();
+        LoadSampleProfileSilently();
+        LoadUserSettings();
+        PropertyChanged += OnSelfPropertyChangedForPersistence;
+    }
+
+    public event Action<string, string, DateTime, double>? TrendPointAdded;
+    public event Action? TrendCleared;
+
+    // --- Connection & Simulator Properties ---
+    public IReadOnlyList<ModbusTransportKind> TransportKinds { get; } = Enum.GetValues<ModbusTransportKind>();
+    public IReadOnlyList<int> BaudRates { get; } = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200];
+    public IReadOnlyList<int> DataBitsOptions { get; } = [7, 8];
+    public IReadOnlyList<ModbusParity> ParityOptions { get; } = Enum.GetValues<ModbusParity>();
+    public IReadOnlyList<ModbusStopBits> StopBitsOptions { get; } = Enum.GetValues<ModbusStopBits>();
+
+    public ObservableCollection<string> AvailableComPorts { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedConnectionSummaryText))]
+    private ModbusTransportKind _selectedTransport = ModbusTransportKind.Tcp;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedConnectionSummaryText))]
+    private string _host = "127.0.0.1";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedConnectionSummaryText))]
+    private int _port = 5502;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedConnectionSummaryText))]
+    private string _selectedComPort = "COM1";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedConnectionSummaryText))]
+    private int _baudRate = 9600;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedConnectionSummaryText))]
+    private int _dataBits = 8;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedConnectionSummaryText))]
+    private ModbusParity _selectedParity = ModbusParity.None;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedConnectionSummaryText))]
+    private ModbusStopBits _selectedStopBits = ModbusStopBits.One;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedConnectionSummaryText))]
+    private byte _unitId = 1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedConnectionSummaryText))]
+    private int _timeoutMs = 1000;
+
+    [ObservableProperty] private int _retryCount = 2;
+    [ObservableProperty] private bool _autoReconnect = true;
+    [ObservableProperty] private bool _isConnected;
+    [ObservableProperty] private string _connectionStatusText = "Bağlı Değil";
+
+    public string SelectedConnectionSummaryText
+    {
+        get
+        {
+            if (SelectedTransport is ModbusTransportKind.Rtu or ModbusTransportKind.Ascii)
+            {
+                string stopStr = SelectedStopBits switch
+                {
+                    ModbusStopBits.Two => "2",
+                    ModbusStopBits.OnePointFive => "1.5",
+                    _ => "1"
+                };
+                string parityChar = SelectedParity switch
+                {
+                    ModbusParity.Even => "E",
+                    ModbusParity.Odd => "O",
+                    ModbusParity.Mark => "M",
+                    ModbusParity.Space => "S",
+                    _ => "N"
+                };
+                return $"{SelectedComPort}, {SelectedTransport}, {BaudRate}, {DataBits}, {stopStr}, {parityChar}";
+            }
+
+            return $"{Host}:{Port}, {SelectedTransport}";
+        }
+    }
+
+    [ObservableProperty] private int _simulatorPort = 5502;
+    [ObservableProperty] private bool _isSimulatorRunning;
+    [ObservableProperty] private bool _simulateAlarmSpike;
+
+    // --- FC 43/14 Auto-Match Banner ---
+    [ObservableProperty] private bool _isProfileMatchBannerVisible;
+    [ObservableProperty] private string _profileMatchBannerText = string.Empty;
+
+    // --- Addressing & Profile Polling ---
+    [ObservableProperty] private bool _isOneBasedAddressing;
+    [ObservableProperty] private string _activeProfileName = "Profil Yüklenmedi";
+    [ObservableProperty] private string _activeProfileVendor = string.Empty;
+    [ObservableProperty] private string _activeProfileDescription = "Yukarıdaki listeden hazır bir cihaz profili seçin veya dosyadan açın.";
+    [ObservableProperty] private ProfileCatalogEntry? _selectedCatalogProfile;
+    [ObservableProperty] private int _pollIntervalMs = 1000;
+    [ObservableProperty] private ushort _maxRegisterGap = 10;
+    [ObservableProperty] private bool _isPolling;
+    [ObservableProperty] private bool _pollOnlyFilteredRegisters = true;
+    [ObservableProperty] private string _registerSearchText = string.Empty;
+    [ObservableProperty] private string _selectedRegisterAccessFilter = "Tümü";
+    [ObservableProperty] private int _totalRegisterCount;
+    [ObservableProperty] private int _filteredRegisterCount;
+    [ObservableProperty] private RegisterRowViewModel? _selectedRegisterRow;
+
+    [ObservableProperty] private string _currentLanguage = "tr";
+    public bool IsEnglish => string.Equals(CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+
+    public ObservableCollection<string> RegisterAccessFilterOptions { get; } = new() { "Tümü", "Yazılabilir (R/W)", "Salt Okunur (RO)" };
+    public ObservableCollection<ProfileCatalogEntry> AvailableProfiles { get; } = new();
+    public ObservableCollection<RegisterRowViewModel> RegisterRows { get; } = new();
+    public ObservableCollection<RegisterRowViewModel> FilteredRegisterRows { get; } = new();
+
+    // --- Manual Single Read / Write ---
+    public IReadOnlyList<ModbusFunctionCode> ManualFunctionCodes { get; } =
+    [
+        ModbusFunctionCode.ReadCoils,
+        ModbusFunctionCode.ReadDiscreteInputs,
+        ModbusFunctionCode.ReadHoldingRegisters,
+        ModbusFunctionCode.ReadInputRegisters,
+        ModbusFunctionCode.WriteSingleCoil,
+        ModbusFunctionCode.WriteSingleRegister,
+        ModbusFunctionCode.WriteMultipleCoils,
+        ModbusFunctionCode.WriteMultipleRegisters
+    ];
+
+    [ObservableProperty] private ModbusFunctionCode _selectedManualFunction = ModbusFunctionCode.ReadHoldingRegisters;
+    [ObservableProperty] private int _manualAddress;
+    [ObservableProperty] private ushort _manualCount = 2;
+    [ObservableProperty] private string _manualWriteValue = "100";
+    [ObservableProperty] private string _manualResultText = "Hazır.";
+
+    // --- Live Multi-Type Inspector ---
+    public IReadOnlyList<ModbusArea> InspectorAreas { get; } = [ModbusArea.HoldingRegister, ModbusArea.InputRegister];
+    [ObservableProperty] private ModbusArea _inspectorArea = ModbusArea.HoldingRegister;
+    [ObservableProperty] private int _inspectorAddress;
+    [ObservableProperty] private InspectorSnapshot _inspector = new();
+
+    // --- Hex Sniffer ---
+    public ObservableCollection<string> SnifferFilterOptions { get; } = new() { "Tümü", "TX", "RX" };
+    [ObservableProperty] private string _snifferDirectionFilter = "Tümü";
+    [ObservableProperty] private string _snifferSearchText = string.Empty;
+    [ObservableProperty] private bool _isSnifferPaused;
+    public ObservableCollection<RawFrameRecord> FilteredSnifferFrames { get; } = new();
+
+    // --- Discovery (FC 43/14, SunSpec, Auto-Scan) ---
+    public ObservableCollection<KeyValuePair<string, string>> DeviceIdRows { get; } = new();
+    [ObservableProperty] private string _deviceIdStatusText = "FC 43/14 kimliğini veya cihaz imza kaydını okumak için butona tıklayın.";
+    [ObservableProperty] private string _sunSpecBaseAddressText = "40000";
+    [ObservableProperty] private string _sunSpecSummaryText = "Henüz taranmadı.";
+    public ObservableCollection<SunSpecModelBlock> SunSpecModels { get; } = new();
+    [ObservableProperty] private SunSpecModelBlock? _selectedSunSpecModel;
+
+    public IReadOnlyList<ModbusArea> ScanAreas { get; } = Enum.GetValues<ModbusArea>();
+    [ObservableProperty] private ModbusArea _scanArea = ModbusArea.HoldingRegister;
+    [ObservableProperty] private int _scanStartAddress;
+    [ObservableProperty] private int _scanEndAddress = 50;
+    [ObservableProperty] private bool _isScanning;
+    [ObservableProperty] private double _scanProgressPercent;
+    [ObservableProperty] private string _scanProgressText = "Tarama bekleniyor.";
+    public ObservableCollection<AddressScanEntry> AutoScanEntries { get; } = new();
+
+    [ObservableProperty] private int _selectedTabIndex;
+
+    // --- Auto Device Discovery (Unknown Communication Parameters) ---
+    public ObservableCollection<string> DiscoveryModes { get; } = new() { "Seri Port (RTU / ASCII)", "Ağ / TCP (IP Aralığı & Port)" };
+    public IReadOnlyList<ModbusTransportKind> SerialDiscoveryTransports { get; } = [ModbusTransportKind.Rtu, ModbusTransportKind.Ascii];
+    public IReadOnlyList<ModbusTransportKind> TcpDiscoveryTransports { get; } = [ModbusTransportKind.Tcp, ModbusTransportKind.RtuOverTcp];
+    public ObservableCollection<string> DiscoveryBaudPresets { get; } = new() { "Hızlı (9600, 19200, 38400, 115200)", "Tümü (1200..115200)" };
+    public ObservableCollection<string> DiscoveryFramingPresets { get; } = new() { "Standart (8N1, 8E1, 8O1)", "Geniş (8N1, 8E1, 8O1, 8N2)" };
+    public ObservableCollection<string> DiscoveryComPortOptions { get; } = new() { "Tüm COM Portları" };
+    public ObservableCollection<DiscoveredDeviceEntry> DiscoveredDevices { get; } = new();
+
+    [ObservableProperty] private string _selectedDiscoveryMode = "Seri Port (RTU / ASCII)";
+    [ObservableProperty] private string _selectedDiscoveryComPort = "Tüm COM Portları";
+    [ObservableProperty] private string _selectedDiscoveryBaudPreset = "Hızlı (9600, 19200, 38400, 115200)";
+    [ObservableProperty] private string _selectedDiscoveryFramingPreset = "Standart (8N1, 8E1, 8O1)";
+    [ObservableProperty] private ModbusTransportKind _discoverySerialTransport = ModbusTransportKind.Rtu;
+    [ObservableProperty] private ModbusTransportKind _discoveryTcpTransport = ModbusTransportKind.Tcp;
+
+    // Individual Serial Discovery Checkboxes
+    [ObservableProperty] private bool _scanBaud1200;
+    [ObservableProperty] private bool _scanBaud2400;
+    [ObservableProperty] private bool _scanBaud4800;
+    [ObservableProperty] private bool _scanBaud9600 = true;
+    [ObservableProperty] private bool _scanBaud19200 = true;
+    [ObservableProperty] private bool _scanBaud38400 = true;
+    [ObservableProperty] private bool _scanBaud57600;
+    [ObservableProperty] private bool _scanBaud115200 = true;
+
+    [ObservableProperty] private bool _scanDataBits8 = true;
+    [ObservableProperty] private bool _scanDataBits7;
+
+    [ObservableProperty] private bool _scanParityNone = true;
+    [ObservableProperty] private bool _scanParityEven = true;
+    [ObservableProperty] private bool _scanParityOdd;
+
+    [ObservableProperty] private bool _scanStopBits1 = true;
+    [ObservableProperty] private bool _scanStopBits2;
+
+    [ObservableProperty] private string _discoveryStartIp = "192.168.1.1";
+    [ObservableProperty] private string _discoveryEndIp = "192.168.1.254";
+    [ObservableProperty] private string _discoveryPortsText = "502, 5502, 5020";
+    [ObservableProperty] private byte _discoveryStartUnitId = 1;
+    [ObservableProperty] private byte _discoveryEndUnitId = 10;
+    [ObservableProperty] private ushort _discoveryProbeAddress;
+    [ObservableProperty] private int _discoveryTimeoutMs = 250;
+    [ObservableProperty] private bool _discoveryStopOnFirst;
+    [ObservableProperty] private bool _isDiscoveringDevices;
+    [ObservableProperty] private double _discoveryProgressPercent;
+    [ObservableProperty] private string _discoveryProgressText = "Bilinmeyen cihazı bulmak için taramayı başlatın.";
+
+    // --- Logging & Alarms ---
+    [ObservableProperty] private string _csvLogPath = Path.Combine(AppRootDirectory, "logs", "modbus_log.csv");
+    [ObservableProperty] private string _sqliteLogPath = Path.Combine(AppRootDirectory, "logs", "modbus_log.db");
+    [ObservableProperty] private bool _enableCsvLog = true;
+    [ObservableProperty] private bool _enableSqliteLog = true;
+    [ObservableProperty] private bool _isLogging;
+    [ObservableProperty] private int _activeAlarmCount;
+
+    public ObservableCollection<AlarmEvent> AlarmHistory { get; } = new();
+    public ObservableCollection<string> SystemLogs { get; } = new();
+
+    partial void OnIsOneBasedAddressingChanged(bool value)
+    {
+        foreach (var row in RegisterRows)
+            row.IsOneBased = value;
+    }
+
+    partial void OnSelectedCatalogProfileChanged(ProfileCatalogEntry? value)
+    {
+        if (_suppressCatalogSelectionLoad || value is null)
+            return;
+
+        _ = LoadProfileFromPathAsync(value.FilePath);
+    }
+
+    partial void OnRegisterSearchTextChanged(string value) => RebuildRegisterFilter();
+    partial void OnSelectedRegisterAccessFilterChanged(string value) => RebuildRegisterFilter();
+
+    [RelayCommand]
+    private void ClearRegisterFilter()
+    {
+        RegisterSearchText = string.Empty;
+        SelectedRegisterAccessFilter = RegisterAccessFilterOptions.FirstOrDefault() ?? (IsEnglish ? "All" : "Tümü");
+    }
+
+    public void SetLanguage(string lang)
+    {
+        CurrentLanguage = string.Equals(lang, "en", StringComparison.OrdinalIgnoreCase) ? "en" : "tr";
+        bool isEn = IsEnglish;
+
+        // Access Filter Options
+        int accessIdx = Math.Max(0, RegisterAccessFilterOptions.IndexOf(SelectedRegisterAccessFilter));
+        RegisterAccessFilterOptions.Clear();
+        RegisterAccessFilterOptions.Add(isEn ? "All" : "Tümü");
+        RegisterAccessFilterOptions.Add(isEn ? "Writable (R/W)" : "Yazılabilir (R/W)");
+        RegisterAccessFilterOptions.Add(isEn ? "Read-Only (RO)" : "Salt Okunur (RO)");
+        SelectedRegisterAccessFilter = RegisterAccessFilterOptions[Math.Min(accessIdx, RegisterAccessFilterOptions.Count - 1)];
+
+        // Sniffer Filter Options
+        int snifferIdx = Math.Max(0, SnifferFilterOptions.IndexOf(SnifferDirectionFilter));
+        SnifferFilterOptions.Clear();
+        SnifferFilterOptions.Add(isEn ? "All" : "Tümü");
+        SnifferFilterOptions.Add("TX");
+        SnifferFilterOptions.Add("RX");
+        SnifferDirectionFilter = SnifferFilterOptions[Math.Min(snifferIdx, SnifferFilterOptions.Count - 1)];
+
+        // Discovery Modes
+        int modeIdx = SelectedDiscoveryMode.StartsWith("Ağ", StringComparison.OrdinalIgnoreCase) ||
+                      SelectedDiscoveryMode.StartsWith("Network", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        DiscoveryModes.Clear();
+        DiscoveryModes.Add(isEn ? "Serial Port (RTU / ASCII)" : "Seri Port (RTU / ASCII)");
+        DiscoveryModes.Add(isEn ? "Network / TCP (IP Range & Port)" : "Ağ / TCP (IP Aralığı & Port)");
+        SelectedDiscoveryMode = DiscoveryModes[modeIdx];
+
+        // Discovery Baud Presets
+        int baudIdx = SelectedDiscoveryBaudPreset.StartsWith("Tümü", StringComparison.OrdinalIgnoreCase) ||
+                      SelectedDiscoveryBaudPreset.StartsWith("All", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        DiscoveryBaudPresets.Clear();
+        DiscoveryBaudPresets.Add(isEn ? "Fast (9600, 19200, 38400, 115200)" : "Hızlı (9600, 19200, 38400, 115200)");
+        DiscoveryBaudPresets.Add(isEn ? "All (1200..115200)" : "Tümü (1200..115200)");
+        SelectedDiscoveryBaudPreset = DiscoveryBaudPresets[baudIdx];
+
+        // Discovery Framing Presets
+        int frameIdx = SelectedDiscoveryFramingPreset.StartsWith("Geniş", StringComparison.OrdinalIgnoreCase) ||
+                       SelectedDiscoveryFramingPreset.StartsWith("Extended", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        DiscoveryFramingPresets.Clear();
+        DiscoveryFramingPresets.Add(isEn ? "Standard (8N1, 8E1, 8O1)" : "Standart (8N1, 8E1, 8O1)");
+        DiscoveryFramingPresets.Add(isEn ? "Extended (8N1, 8E1, 8O1, 8N2)" : "Geniş (8N1, 8E1, 8O1, 8N2)");
+        SelectedDiscoveryFramingPreset = DiscoveryFramingPresets[frameIdx];
+
+        // COM Port Options
+        RefreshComPorts();
+
+        // Status texts
+        if (!IsConnected)
+            ConnectionStatusText = isEn ? "Disconnected" : "Bağlı Değil";
+        else
+            ConnectionStatusText = isEn
+                ? $"Connected ({SelectedTransport} - Unit {UnitId})"
+                : $"Bağlı ({SelectedTransport} - Unit {UnitId})";
+
+        if (ManualResultText is "Hazır." or "Ready.")
+            ManualResultText = isEn ? "Ready." : "Hazır.";
+
+        if (SunSpecSummaryText is "Henüz taranmadı." or "Not scanned yet.")
+            SunSpecSummaryText = isEn ? "Not scanned yet." : "Henüz taranmadı.";
+
+        if (ScanProgressText is "Tarama bekleniyor." or "Waiting for scan.")
+            ScanProgressText = isEn ? "Waiting for scan." : "Tarama bekleniyor.";
+
+        if (DiscoveryProgressText is "Bilinmeyen cihazı bulmak için taramayı başlatın." or "Start scanning to find unknown devices.")
+            DiscoveryProgressText = isEn ? "Start scanning to find unknown devices." : "Bilinmeyen cihazı bulmak için taramayı başlatın.";
+    }
+
+    [RelayCommand]
+    private void RefreshProfileCatalog()
+    {
+        var candidateDirs = new List<string>
+        {
+            Path.Combine(AppRootDirectory, "profiles"),
+            Path.Combine(AppContext.BaseDirectory, "profiles"),
+            Path.GetFullPath(Path.Combine(AppRootDirectory, "..", "..", "..", "..", "profiles"))
+        };
+
+        var entriesByProfileId = new Dictionary<string, ProfileCatalogEntry>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string dir in candidateDirs.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            foreach (string file in Directory.EnumerateFiles(dir, "*.json"))
+            {
+                if (Path.GetFileName(file).Equals("schema.json", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                try
+                {
+                    DeviceProfile p = _profileRepository.LoadAsync(file).GetAwaiter().GetResult();
+                    if (string.IsNullOrWhiteSpace(p.ProfileId) || entriesByProfileId.ContainsKey(p.ProfileId))
+                        continue;
+
+                    string vendorPrefix = !string.IsNullOrWhiteSpace(p.DeviceInfo.VendorName)
+                        ? $"{p.DeviceInfo.VendorName} — "
+                        : string.Empty;
+                    string display = $"{vendorPrefix}{p.DeviceInfo.Name} ({p.Registers.Count} Reg)";
+
+                    string desc = !string.IsNullOrWhiteSpace(p.DeviceInfo.Description)
+                        ? p.DeviceInfo.Description
+                        : p.Notes;
+
+                    entriesByProfileId[p.ProfileId] = new ProfileCatalogEntry(
+                        file,
+                        p.ProfileId,
+                        display,
+                        p.DeviceInfo.VendorName,
+                        p.DeviceInfo.ProductCode,
+                        p.Registers.Count,
+                        desc);
+                }
+                catch
+                {
+                    // Skip invalid JSON files in profiles folder
+                }
+            }
+        }
+
+        _suppressCatalogSelectionLoad = true;
+        try
+        {
+            AvailableProfiles.Clear();
+            foreach (var entry in entriesByProfileId.Values.OrderBy(e => e.DisplayName, StringComparer.CurrentCultureIgnoreCase))
+                AvailableProfiles.Add(entry);
+
+            if (_activeProfile is not null)
+                SelectedCatalogProfile = AvailableProfiles.FirstOrDefault(e => e.ProfileId.Equals(_activeProfile.ProfileId, StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            _suppressCatalogSelectionLoad = false;
+        }
+    }
+
+    private void RebuildRegisterFilter()
+    {
+        string q = RegisterSearchText.Trim();
+        bool onlyRw = SelectedRegisterAccessFilter.Contains("R/W", StringComparison.OrdinalIgnoreCase)
+                      || SelectedRegisterAccessFilter.StartsWith("Yazılabilir", StringComparison.OrdinalIgnoreCase);
+        bool onlyRo = SelectedRegisterAccessFilter.Contains("(RO)", StringComparison.OrdinalIgnoreCase)
+                      || SelectedRegisterAccessFilter.StartsWith("Salt", StringComparison.OrdinalIgnoreCase);
+
+        FilteredRegisterRows.Clear();
+        foreach (RegisterRowViewModel row in RegisterRows)
+        {
+            if (onlyRw && !row.CanWrite)
+                continue;
+            if (onlyRo && row.CanWrite)
+                continue;
+
+            if (!string.IsNullOrEmpty(q))
+            {
+                bool match =
+                    row.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    row.Id.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    row.DisplayAddress.ToString(CultureInfo.InvariantCulture).Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    row.HexAddress.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    row.Description.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    row.Unit.Contains(q, StringComparison.OrdinalIgnoreCase);
+
+                if (!match)
+                    continue;
+            }
+
+            FilteredRegisterRows.Add(row);
+        }
+
+        TotalRegisterCount = RegisterRows.Count;
+        FilteredRegisterCount = FilteredRegisterRows.Count;
+    }
+
+    partial void OnSimulateAlarmSpikeChanged(bool value)
+    {
+        _simulator.SimulateAlarmSpike = value;
+        AddSystemLog(value
+            ? "Simülatörde yüksek sıcaklık alarm senaryosu (>85 °C) etkinleştirildi."
+            : "Simülatör normal sıcaklık aralığına döndü.");
+    }
+
+    partial void OnSelectedRegisterRowChanged(RegisterRowViewModel? value)
+    {
+        if (value is null)
+            return;
+
+        if (value.Area is ModbusArea.HoldingRegister or ModbusArea.InputRegister)
+        {
+            InspectorArea = value.Area;
+            InspectorAddress = value.DisplayAddress;
+            if (value.LastRawRegisters.Length > 0)
+                Inspector = DataDecoder.BuildInspectorSnapshot(value.LastRawRegisters);
+            else if (IsConnected)
+                _ = RefreshInspectorAsync();
+        }
+    }
+
+    partial void OnSnifferDirectionFilterChanged(string value) => RebuildSnifferFilter();
+    partial void OnSnifferSearchTextChanged(string value) => RebuildSnifferFilter();
+
+    [RelayCommand]
+    private void RefreshComPorts()
+    {
+        string allLabel = IsEnglish ? "All COM Ports" : "Tüm COM Portları";
+        string[] ports = ModbusRtuTransport.GetAvailablePorts();
+        AvailableComPorts.Clear();
+        DiscoveryComPortOptions.Clear();
+        DiscoveryComPortOptions.Add(allLabel);
+
+        foreach (string p in ports)
+        {
+            AvailableComPorts.Add(p);
+            DiscoveryComPortOptions.Add(p);
+        }
+
+        if (AvailableComPorts.Count > 0 && !AvailableComPorts.Contains(SelectedComPort))
+            SelectedComPort = AvailableComPorts[0];
+
+        if (!DiscoveryComPortOptions.Contains(SelectedDiscoveryComPort))
+            SelectedDiscoveryComPort = allLabel;
+    }
+
+    [RelayCommand]
+    private async Task ToggleSimulatorAsync()
+    {
+        try
+        {
+            if (IsSimulatorRunning)
+            {
+                await _simulator.StopAsync();
+                IsSimulatorRunning = false;
+            }
+            else
+            {
+                await _simulator.StartAsync(SimulatorPort);
+                SimulatorPort = _simulator.ActualPort;
+                IsSimulatorRunning = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            AddSystemLog($"Simülatör hatası: {ex.Message}");
+            MessageBox.Show(ex.Message, "Simülatör Hatası", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ConnectToSimulatorAsync()
+    {
+        if (!IsSimulatorRunning)
+            await ToggleSimulatorAsync();
+
+        if (!IsSimulatorRunning)
+            return;
+
+        SelectedTransport = ModbusTransportKind.Tcp;
+        Host = "127.0.0.1";
+        Port = SimulatorPort;
+        UnitId = _simulator.UnitId;
+        await ConnectAsync();
+    }
+
+    [RelayCommand]
+    private async Task ConnectAsync()
+    {
+        try
+        {
+            await DisconnectAsync();
+
+            var options = new ModbusConnectionOptions
+            {
+                TransportKind = SelectedTransport,
+                Host = Host.Trim(),
+                Port = Port,
+                PortName = SelectedComPort,
+                BaudRate = BaudRate,
+                DataBits = DataBits,
+                Parity = SelectedParity,
+                StopBits = SelectedStopBits,
+                UnitId = UnitId,
+                TimeoutMs = Math.Max(50, TimeoutMs),
+                RetryCount = Math.Max(0, RetryCount),
+                AutoReconnect = AutoReconnect
+            };
+
+            _transport = ModbusTransportFactory.Create(options);
+            _transport.RawFrameCaptured += OnRawFrameCaptured;
+            _transport.StatusMessageRaised += (_, msg) => AddSystemLog(msg);
+
+            ConnectionStatusText = IsEnglish ? "Connecting..." : "Bağlanılıyor...";
+            await _transport.ConnectAsync();
+
+            // On Serial (RTU / ASCII), SerialPort.Open() only opens the local UART port (e.g. COM1).
+            // Verify that a Modbus device at UnitId actually responds on the line before declaring 'Connected'.
+            if (options.TransportKind is ModbusTransportKind.Rtu or ModbusTransportKind.Ascii)
+            {
+                ConnectionStatusText = IsEnglish
+                    ? $"Checking device ({options.PortName}, ID={options.UnitId})..."
+                    : $"Cihaz kontrol ediliyor ({options.PortName}, ID={options.UnitId})...";
+
+                bool alive = await VerifySerialDeviceRespondsAsync(options);
+                if (!alive)
+                {
+                    if (_transport is not null)
+                    {
+                        await _transport.DisposeAsync();
+                        _transport = null;
+                    }
+
+                    IsConnected = false;
+                    ConnectionStatusText = IsEnglish ? "No Device (Disconnected)" : "Cihaz Yok (Bağlı Değil)";
+                    string msg = IsEnglish
+                        ? $"No Modbus device responded on {options.PortName} (Slave ID: {options.UnitId}, {options.BaudRate} {options.DataBits}-{options.Parity}-{options.StopBits}).\n\nPlease check the COM port, Slave ID, Baud/Parity settings, or RS-485 A(+)/B(-) wiring."
+                        : $"{options.PortName} portunda (Slave ID: {options.UnitId}, {options.BaudRate} {options.DataBits}-{options.Parity}-{options.StopBits}) yanıt veren bir Modbus cihazı bulunamadı.\n\nLütfen doğru COM portunu (örn. USB-RS485 dönüştürücü portunu), cihaz enerjisini, Slave ID'yi ve haberleşme ayarlarını kontrol edin.";
+                    AddSystemLog(msg.Replace("\n\n", " "));
+                    MessageBox.Show(msg, IsEnglish ? "No Device Found on Port" : "Cihaz Yanıt Vermedi", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+            }
+
+            _transport.ConnectionStateChanged += (_, connected) =>
+            {
+                RunOnUi(() =>
+                {
+                    IsConnected = connected;
+                    ConnectionStatusText = connected
+                        ? (IsEnglish
+                            ? $"Connected ({options.TransportKind} - Unit {options.UnitId})"
+                            : $"Bağlı ({options.TransportKind} - Unit {options.UnitId})")
+                        : (IsEnglish ? "Disconnected" : "Bağlantı Kesildi");
+                });
+            };
+
+            IsConnected = true;
+            ConnectionStatusText = IsEnglish
+                ? $"Connected ({options.TransportKind} - Unit {options.UnitId})"
+                : $"Bağlı ({options.TransportKind} - Unit {options.UnitId})";
+
+            if (options.TransportKind is ModbusTransportKind.Tcp or ModbusTransportKind.RtuOverTcp)
+            {
+                _ = TryAutoIdentifyDeviceAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            if (_transport is not null)
+            {
+                try { await _transport.DisposeAsync(); } catch { }
+                _transport = null;
+            }
+            IsConnected = false;
+            ConnectionStatusText = IsEnglish ? "Connection Error" : "Bağlantı Hatası";
+            AddSystemLog($"Bağlantı başarısız: {ex.Message}");
+            MessageBox.Show($"Bağlantı kurulamadı:\n{ex.Message}", "Bağlantı Hatası", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async Task<bool> VerifySerialDeviceRespondsAsync(ModbusConnectionOptions options)
+    {
+        // Use a dedicated single-attempt fast probe options (RetryCount = 0) on the open transport
+        if (_transport is null)
+            return false;
+
+        int probeTimeout = Math.Clamp(options.TimeoutMs, 200, 600);
+        var probes = new List<(ModbusArea Area, ushort Address)>();
+
+        // 1. First try the currently selected profile's first register (instant match in 1 packet!)
+        if (_activeProfile?.Registers.Count > 0)
+        {
+            RegisterDefinition firstReg = _activeProfile.Registers[0];
+            probes.Add((firstReg.Area, firstReg.Address));
+        }
+
+        // 2. Standard fallback probe addresses (0, Omron 0x2000, Autonics 1000)
+        probes.Add((ModbusArea.HoldingRegister, 0));
+        probes.Add((ModbusArea.HoldingRegister, 0x2000));
+        probes.Add((ModbusArea.InputRegister, 0));
+        probes.Add((ModbusArea.InputRegister, 1000));
+
+        foreach (var (area, addr) in probes.Distinct())
+        {
+            using var cts = new CancellationTokenSource(probeTimeout);
+            try
+            {
+                switch (area)
+                {
+                    case ModbusArea.Coil:
+                        _ = await _transport.ReadCoilsAsync(options.UnitId, addr, 1, cts.Token);
+                        return true;
+                    case ModbusArea.DiscreteInput:
+                        _ = await _transport.ReadDiscreteInputsAsync(options.UnitId, addr, 1, cts.Token);
+                        return true;
+                    case ModbusArea.InputRegister:
+                        _ = await _transport.ReadInputRegistersAsync(options.UnitId, addr, 1, cts.Token);
+                        return true;
+                    default:
+                        _ = await _transport.ReadHoldingRegistersAsync(options.UnitId, addr, 1, cts.Token);
+                        return true;
+                }
+            }
+            catch (ModbusProtocolException ex) when (ex.ExceptionCode.HasValue)
+            {
+                // A Modbus Exception response (01, 02, 03, 04) proves the Slave device is alive and responding!
+                return true;
+            }
+            catch
+            {
+                // Timeout or no response on this probe; try next candidate
+            }
+        }
+
+        return false;
+    }
+
+    [RelayCommand]
+    private async Task DisconnectAsync()
+    {
+        StopPolling();
+
+        IModbusTransport? transport = _transport;
+        _transport = null;
+        IsConnected = false;
+        ConnectionStatusText = IsEnglish ? "Disconnected" : "Bağlı Değil";
+
+        if (transport is not null)
+        {
+            try
+            {
+                await transport.DisposeAsync();
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExecuteManualOperationAsync()
+    {
+        if (_transport is null || !IsConnected)
+        {
+            ManualResultText = "Önce bir cihaza veya simülatöre bağlanın.";
+            return;
+        }
+
+        try
+        {
+            ModbusArea area = SelectedManualFunction switch
+            {
+                ModbusFunctionCode.ReadCoils or ModbusFunctionCode.WriteSingleCoil or ModbusFunctionCode.WriteMultipleCoils => ModbusArea.Coil,
+                ModbusFunctionCode.ReadDiscreteInputs => ModbusArea.DiscreteInput,
+                ModbusFunctionCode.ReadInputRegisters => ModbusArea.InputRegister,
+                _ => ModbusArea.HoldingRegister
+            };
+
+            ushort zeroAddr = AddressConverter.ToZeroBased(ManualAddress, IsOneBasedAddressing ? 1 : 0, area);
+
+            switch (SelectedManualFunction)
+            {
+                case ModbusFunctionCode.ReadCoils:
+                    bool[] coils = await _transport.ReadCoilsAsync(UnitId, zeroAddr, ManualCount);
+                    ManualResultText = "Coils: " + string.Join(", ", coils.Select((b, idx) => $"[{ManualAddress + idx}]={(b ? 1 : 0)}"));
+                    break;
+
+                case ModbusFunctionCode.ReadDiscreteInputs:
+                    bool[] inputs = await _transport.ReadDiscreteInputsAsync(UnitId, zeroAddr, ManualCount);
+                    ManualResultText = "Discrete Inputs: " + string.Join(", ", inputs.Select((b, idx) => $"[{ManualAddress + idx}]={(b ? 1 : 0)}"));
+                    break;
+
+                case ModbusFunctionCode.ReadHoldingRegisters:
+                    ushort[] hRegs = await _transport.ReadHoldingRegistersAsync(UnitId, zeroAddr, ManualCount);
+                    ManualResultText = "Holding: " + string.Join(" | ", hRegs.Select((v, idx) => $"[{ManualAddress + idx}]=0x{v:X4} ({v})"));
+                    Inspector = DataDecoder.BuildInspectorSnapshot(hRegs);
+                    break;
+
+                case ModbusFunctionCode.ReadInputRegisters:
+                    ushort[] iRegs = await _transport.ReadInputRegistersAsync(UnitId, zeroAddr, ManualCount);
+                    ManualResultText = "Input: " + string.Join(" | ", iRegs.Select((v, idx) => $"[{ManualAddress + idx}]=0x{v:X4} ({v})"));
+                    Inspector = DataDecoder.BuildInspectorSnapshot(iRegs);
+                    break;
+
+                case ModbusFunctionCode.WriteSingleCoil:
+                    bool coilVal = ParseBoolInput(ManualWriteValue);
+                    await _transport.WriteSingleCoilAsync(UnitId, zeroAddr, coilVal);
+                    ManualResultText = $"FC05 yazıldı: Adres {ManualAddress} = {(coilVal ? "1" : "0")}";
+                    break;
+
+                case ModbusFunctionCode.WriteSingleRegister:
+                    ushort regVal = ParseUShortInput(ManualWriteValue);
+                    await _transport.WriteSingleRegisterAsync(UnitId, zeroAddr, regVal);
+                    ManualResultText = $"FC06 yazıldı: Adres {ManualAddress} = {regVal} (0x{regVal:X4})";
+                    break;
+
+                case ModbusFunctionCode.WriteMultipleCoils:
+                    bool[] coilVals = ManualWriteValue.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Select(ParseBoolInput).ToArray();
+                    await _transport.WriteMultipleCoilsAsync(UnitId, zeroAddr, coilVals);
+                    ManualResultText = $"FC15 yazıldı: {coilVals.Length} adet coil güncellendi.";
+                    break;
+
+                case ModbusFunctionCode.WriteMultipleRegisters:
+                    ushort[] regVals = ManualWriteValue.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Select(ParseUShortInput).ToArray();
+                    await _transport.WriteMultipleRegistersAsync(UnitId, zeroAddr, regVals);
+                    ManualResultText = $"FC16 yazıldı: {regVals.Length} adet register güncellendi.";
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            ManualResultText = $"Hata: {ex.Message}";
+            AddSystemLog($"Tekil işlem hatası: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshInspectorAsync()
+    {
+        if (_transport is null || !IsConnected)
+            return;
+
+        try
+        {
+            ushort zeroAddr = AddressConverter.ToZeroBased(InspectorAddress, IsOneBasedAddressing ? 1 : 0, InspectorArea);
+            ushort[] regs = InspectorArea == ModbusArea.InputRegister
+                ? await _transport.ReadInputRegistersAsync(UnitId, zeroAddr, 4)
+                : await _transport.ReadHoldingRegistersAsync(UnitId, zeroAddr, 4);
+
+            Inspector = DataDecoder.BuildInspectorSnapshot(regs);
+        }
+        catch (ModbusProtocolException ex) when (ex.ExceptionCode == 0x02)
+        {
+            try
+            {
+                ushort zeroAddr = AddressConverter.ToZeroBased(InspectorAddress, IsOneBasedAddressing ? 1 : 0, InspectorArea);
+                ushort[] regs = InspectorArea == ModbusArea.InputRegister
+                    ? await _transport.ReadInputRegistersAsync(UnitId, zeroAddr, 2)
+                    : await _transport.ReadHoldingRegistersAsync(UnitId, zeroAddr, 2);
+                Inspector = DataDecoder.BuildInspectorSnapshot(regs);
+            }
+            catch (Exception inner)
+            {
+                AddSystemLog($"Inspector okuma hatası: {inner.Message}");
+            }
+        }
+        catch (Exception ex)
+        {
+            AddSystemLog($"Inspector okuma hatası: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private void TogglePolling()
+    {
+        if (IsPolling)
+            StopPolling();
+        else
+            StartPolling();
+    }
+
+    [RelayCommand]
+    private async Task PollOnceAsync()
+    {
+        if (_transport is null || !IsConnected || RegisterRows.Count == 0)
+        {
+            AddSystemLog("Tek seferlik okuma için önce bir cihaza veya simülatöre bağlanın.");
+            return;
+        }
+
+        await ExecuteSinglePollCycleAsync(CancellationToken.None);
+    }
+
+    private void StartPolling()
+    {
+        if (_transport is null || !IsConnected || RegisterRows.Count == 0)
+        {
+            AddSystemLog("Döngüsel okuma için önce bağlanın ve bir cihaz profili yükleyin.");
+            return;
+        }
+
+        StopPolling();
+        _pollCts = new CancellationTokenSource();
+        IsPolling = true;
+        CancellationToken ct = _pollCts.Token;
+
+        _ = Task.Run(() => PollLoopAsync(ct), ct);
+    }
+
+    private void StopPolling()
+    {
+        _pollCts?.Cancel();
+        _pollCts?.Dispose();
+        _pollCts = null;
+        IsPolling = false;
+    }
+
+    private async Task PollLoopAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(Math.Clamp(PollIntervalMs, 100, 60000)));
+        try
+        {
+            do
+            {
+                await ExecuteSinglePollCycleAsync(ct).ConfigureAwait(false);
+            }
+            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false));
+        }
+        catch (OperationCanceledException)
+        {
+            // Normal stop
+        }
+    }
+
+    private async Task ExecuteSinglePollCycleAsync(CancellationToken ct)
+    {
+        if (_transport is null || !IsConnected)
+            return;
+
+        List<RegisterRowViewModel> rows = (PollOnlyFilteredRegisters && FilteredRegisterRows.Count > 0)
+            ? FilteredRegisterRows.ToList()
+            : RegisterRows.ToList();
+        if (rows.Count == 0)
+            return;
+
+        IReadOnlyList<ReadBlock> blocks = BlockReadOptimizer.BuildReadBlocks(rows.Select(r => r.Definition), MaxRegisterGap);
+        var rowMap = rows.ToDictionary(r => r.Id);
+
+        foreach (ReadBlock block in blocks)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                if (block.FunctionCode is 1 or 2)
+                {
+                    bool[] bits = block.FunctionCode == 1
+                        ? await _transport.ReadCoilsAsync(UnitId, block.StartAddress, block.Count, ct).ConfigureAwait(false)
+                        : await _transport.ReadDiscreteInputsAsync(UnitId, block.StartAddress, block.Count, ct).ConfigureAwait(false);
+
+                    foreach (RegisterDefinition reg in block.Registers)
+                    {
+                        int idx = reg.Address - block.StartAddress;
+                        PollResult res = idx >= 0 && idx < bits.Length
+                            ? DataDecoder.DecodeCoil(reg, bits[idx])
+                            : new PollResult { RegisterId = reg.Id, IsSuccess = false, ErrorMessage = "Blok aralığı dışında" };
+
+                        await HandlePollResultAsync(rowMap[reg.Id], res, ct).ConfigureAwait(false);
+                    }
+                }
+                else
+                {
+                    ushort[] regs = block.FunctionCode == 4
+                        ? await _transport.ReadInputRegistersAsync(UnitId, block.StartAddress, block.Count, ct).ConfigureAwait(false)
+                        : await _transport.ReadHoldingRegistersAsync(UnitId, block.StartAddress, block.Count, ct).ConfigureAwait(false);
+
+                    foreach (RegisterDefinition reg in block.Registers)
+                    {
+                        int idx = reg.Address - block.StartAddress;
+                        int len = Math.Max(1, (int)reg.Length);
+                        PollResult res = idx >= 0 && idx + len <= regs.Length
+                            ? DataDecoder.DecodeRegister(reg, regs.AsSpan(idx, len))
+                            : new PollResult { RegisterId = reg.Id, IsSuccess = false, ErrorMessage = "Blok aralığı dışında" };
+
+                        await HandlePollResultAsync(rowMap[reg.Id], res, ct).ConfigureAwait(false);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                AddSystemLog($"Blok okuma hatası (FC{block.FunctionCode:00} @{block.StartAddress}): {ex.Message}");
+                foreach (RegisterDefinition reg in block.Registers)
+                {
+                    var fail = new PollResult
+                    {
+                        RegisterId = reg.Id,
+                        IsSuccess = false,
+                        ErrorMessage = ex.Message
+                    };
+                    RunOnUi(() => rowMap[reg.Id].ApplyPollResult(fail));
+                }
+            }
+        }
+    }
+
+    private async Task HandlePollResultAsync(RegisterRowViewModel row, PollResult res, CancellationToken ct)
+    {
+        AlarmEvent? alarmEvent = _alarmManager.Evaluate(row.Definition, res);
+
+        if (IsLogging)
+            await _dataLogger.LogSampleAsync(_activeProfile?.ProfileId ?? "manual", row.Definition, res, ct).ConfigureAwait(false);
+
+        RunOnUi(() =>
+        {
+            row.ApplyPollResult(res);
+
+            if (SelectedRegisterRow == row && res.IsSuccess && res.RawRegisters.Length > 0)
+                Inspector = DataDecoder.BuildInspectorSnapshot(res.RawRegisters);
+
+            if (res.IsSuccess && res.NumericValue.HasValue && row.IsSelectedForTrend)
+                TrendPointAdded?.Invoke(row.Id, $"{row.Name} ({row.Unit})", res.Timestamp.ToLocalTime().DateTime, res.NumericValue.Value);
+
+            if (alarmEvent is not null)
+            {
+                AlarmHistory.Insert(0, alarmEvent);
+                AddSystemLog(alarmEvent.Message);
+            }
+
+            ActiveAlarmCount = RegisterRows.Count(r => r.AlarmState != AlarmState.Normal);
+        });
+    }
+
+    [RelayCommand]
+    private async Task WriteRegisterRowAsync(RegisterRowViewModel? row)
+    {
+        if (row is null || _transport is null || !IsConnected)
+            return;
+
+        try
+        {
+            if (row.Area == ModbusArea.Coil)
+            {
+                bool bit = ParseBoolInput(row.WriteValueText);
+                await _transport.WriteSingleCoilAsync(UnitId, row.ZeroBasedAddress, bit);
+            }
+            else
+            {
+                ushort[] regs = DataDecoder.EncodeRegisterWrite(row.Definition, row.WriteValueText);
+                if (regs.Length == 1 && row.Definition.WriteFunctionCode != 16)
+                    await _transport.WriteSingleRegisterAsync(UnitId, row.ZeroBasedAddress, regs[0]);
+                else
+                    await _transport.WriteMultipleRegistersAsync(UnitId, row.ZeroBasedAddress, regs);
+            }
+
+            AddSystemLog($"Yazma başarılı: {row.Name} (@{row.DisplayAddress}) = {row.WriteValueText}");
+            await ExecuteSinglePollCycleAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            AddSystemLog($"Yazma hatası ({row.Name}): {ex.Message}");
+            MessageBox.Show(ex.Message, "Yazma Hatası", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    [RelayCommand]
+    private void LoadSampleProfile() => LoadSampleProfileSilently();
+
+    private void LoadSampleProfileSilently()
+    {
+        string path = Path.Combine(AppRootDirectory, "profiles", "sample_meter.json");
+        if (!File.Exists(path))
+            path = Path.Combine(AppContext.BaseDirectory, "profiles", "sample_meter.json");
+        if (!File.Exists(path))
+            return;
+
+        try
+        {
+            DeviceProfile profile = _profileRepository.LoadAsync(path).GetAwaiter().GetResult();
+            ApplyProfile(profile);
+        }
+        catch
+        {
+        }
+    }
+
+    public async Task LoadProfileFromPathAsync(string path)
+    {
+        try
+        {
+            DeviceProfile profile = await _profileRepository.LoadAsync(path);
+            _activeProfileFilePath = path;
+            RunOnUi(() =>
+            {
+                ApplyProfile(profile);
+                SaveUserSettings();
+            });
+            AddSystemLog($"Profil yüklendi: {profile.DeviceInfo.Name} ({profile.Registers.Count} register)");
+        }
+        catch (Exception ex)
+        {
+            AddSystemLog($"Profil yükleme hatası: {ex.Message}");
+            RunOnUi(() => MessageBox.Show(ex.Message, "Profil Hatası", MessageBoxButton.OK, MessageBoxImage.Error));
+        }
+    }
+
+    public void ApplyProfile(DeviceProfile profile)
+    {
+        _activeProfile = profile;
+        _alarmManager.Reset();
+        ActiveProfileName = profile.DeviceInfo.Name;
+        ActiveProfileVendor = string.IsNullOrWhiteSpace(profile.DeviceInfo.VendorName)
+            ? profile.DeviceInfo.ProductCode
+            : $"{profile.DeviceInfo.VendorName} • {profile.DeviceInfo.ProductCode}";
+        string profileGuide = !string.IsNullOrWhiteSpace(profile.DeviceInfo.Description)
+            ? profile.DeviceInfo.Description
+            : profile.Notes;
+        ActiveProfileDescription = string.IsNullOrWhiteSpace(profileGuide)
+            ? $"{profile.DeviceInfo.Name} ({profile.Registers.Count} register)"
+            : profileGuide;
+        PollIntervalMs = Math.Max(100, profile.Defaults.PollIntervalMs);
+        TimeoutMs = Math.Max(100, profile.Defaults.TimeoutMs);
+        RetryCount = Math.Max(0, profile.Defaults.RetryCount);
+
+        RegisterRows.Clear();
+        for (int i = 0; i < profile.Registers.Count; i++)
+        {
+            var row = new RegisterRowViewModel(profile.Registers[i], IsOneBasedAddressing)
+            {
+                IsSelectedForTrend = i < 2
+            };
+            RegisterRows.Add(row);
+        }
+
+        _suppressCatalogSelectionLoad = true;
+        try
+        {
+            SelectedCatalogProfile = AvailableProfiles.FirstOrDefault(e => e.ProfileId.Equals(profile.ProfileId, StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            _suppressCatalogSelectionLoad = false;
+        }
+
+        RebuildRegisterFilter();
+        SelectedRegisterRow = FilteredRegisterRows.FirstOrDefault();
+
+        TrendCleared?.Invoke();
+        IsProfileMatchBannerVisible = false;
+    }
+
+    public async Task SaveActiveProfileAsync(string filePath)
+    {
+        DeviceProfile profile = _activeProfile ?? new DeviceProfile
+        {
+            ProfileId = "custom-profile",
+            DeviceInfo = new DeviceInfoMetadata { Name = ActiveProfileName },
+            Registers = RegisterRows.Select(r => r.Definition).ToList()
+        };
+
+        await _profileRepository.SaveAsync(profile, filePath);
+        AddSystemLog($"Profil kaydedildi: {filePath}");
+    }
+
+    public ImportWizardViewModel CreateImportWizardViewModel() => new(_importer);
+
+    [RelayCommand]
+    private async Task AcceptMatchedProfileAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(_matchedProfilePath))
+            await LoadProfileFromPathAsync(_matchedProfilePath);
+        IsProfileMatchBannerVisible = false;
+    }
+
+    [RelayCommand]
+    private void DismissMatchedProfile() => IsProfileMatchBannerVisible = false;
+
+    [RelayCommand]
+    private async Task ReadDeviceIdAsync()
+    {
+        if (_transport is null || !IsConnected)
+        {
+            DeviceIdStatusText = IsEnglish
+                ? "Please connect to a device first on the '🔌 Connection' tab."
+                : "Lütfen önce '🔌 Bağlantı' sekmesinden cihaza bağlanın.";
+            return;
+        }
+
+        DeviceIdStatusText = IsEnglish ? "Reading device identity (FC 43/14)..." : "Cihaz kimliği (FC 43/14) okunuyor...";
+        DeviceIdRows.Clear();
+
+        try
+        {
+            DeviceIdentity id = await _deviceIdReader.ReadAsync(_transport, UnitId);
+            DeviceIdRows.Add(new(IsEnglish ? "Vendor (VendorName)" : "Üretici (VendorName)", id.VendorName));
+            DeviceIdRows.Add(new(IsEnglish ? "Product Code" : "Ürün Kodu (ProductCode)", id.ProductCode));
+            DeviceIdRows.Add(new(IsEnglish ? "Revision" : "Sürüm (Revision)", id.MajorMinorRevision));
+            DeviceIdRows.Add(new(IsEnglish ? "Product Name" : "Ürün Adı (ProductName)", id.ProductName));
+            DeviceIdRows.Add(new(IsEnglish ? "Model Name" : "Model Adı (ModelName)", id.ModelName));
+            DeviceIdRows.Add(new(IsEnglish ? "Application" : "Uygulama (UserApp)", id.UserApplicationName));
+            DeviceIdRows.Add(new(IsEnglish ? "Vendor URL" : "Üretici URL", id.VendorUrl));
+
+            DeviceIdStatusText = IsEnglish
+                ? "✓ FC 43/14 Device Identity read successfully."
+                : "✓ FC 43/14 Cihaz Kimliği başarıyla okundu.";
+            await CheckProfileMatchAsync(id);
+        }
+        catch (Exception ex)
+        {
+            AddSystemLog($"FC 43/14 okuma bilgisi: {ex.Message}");
+            await ProbeFallbackDeviceSignatureAsync(ex.Message);
+        }
+    }
+
+    private async Task ProbeFallbackDeviceSignatureAsync(string fc43Reason)
+    {
+        if (_transport is null || !IsConnected)
+            return;
+
+        DeviceIdRows.Add(new(IsEnglish ? "FC 43/14 Support" : "FC 43/14 Desteği",
+            IsEnglish ? "Not supported by this device" : "Bu cihazda FC 43/14 desteği yok"));
+        DeviceIdRows.Add(new(IsEnglish ? "Connection / ID" : "Bağlantı / Slave ID",
+            $"{SelectedTransport} • ID={UnitId}"));
+
+        bool anyProbeSucceeded = false;
+
+        // 1. Check Holding Register 0..1 (STAUFF LPM-II-plus magic 54237, Puls HGX-1050, Fuji PUM, Carel, Simulator)
+        try
+        {
+            ushort[] hr0 = await _transport.ReadHoldingRegistersAsync(UnitId, 0, 2);
+            if (hr0.Length >= 2)
+            {
+                anyProbeSucceeded = true;
+                DeviceIdRows.Add(new("FC 03 Reg[0..1]", $"0x{hr0[0]:X4} ({hr0[0]}), 0x{hr0[1]:X4} ({hr0[1]})"));
+                if (hr0[0] == 54237)
+                {
+                    DeviceIdRows.Add(new(IsEnglish ? "Detected Signature" : "Algılanan İmza",
+                        $"STAUFF LPM-II-plus (Magic=54237, FW={hr0[1]})"));
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        // 2. Check Omron E5DC / E5□C 2-Byte Mode PV @ 0x2000 (8192)
+        try
+        {
+            ushort[] omronRegs = await _transport.ReadHoldingRegistersAsync(UnitId, 0x2000, 2);
+            if (omronRegs.Length >= 2)
+            {
+                anyProbeSucceeded = true;
+                DeviceIdRows.Add(new("FC 03 @ 0x2000", $"0x{omronRegs[0]:X4} ({omronRegs[0]}), 0x{omronRegs[1]:X4}"));
+                DeviceIdRows.Add(new(IsEnglish ? "Detected Signature" : "Algılanan İmza",
+                    "Omron E5DC / E5□C (0x2000 PV Yanıtı Alındı)"));
+            }
+        }
+        catch
+        {
+        }
+
+        // 3. Check Autonics TM4 Input Register PV @ 1000 (0x03E8)
+        try
+        {
+            ushort[] tm4Regs = await _transport.ReadInputRegistersAsync(UnitId, 1000, 1);
+            if (tm4Regs.Length >= 1)
+            {
+                anyProbeSucceeded = true;
+                DeviceIdRows.Add(new("FC 04 @ 1000 (0x03E8)", $"0x{tm4Regs[0]:X4} ({tm4Regs[0]})"));
+                DeviceIdRows.Add(new(IsEnglish ? "Detected Signature" : "Algılanan İmza",
+                    "Autonics TM4 / Input Reg @ 0x03E8 Yanıtı Alındı"));
+            }
+        }
+        catch
+        {
+        }
+
+        DeviceIdStatusText = anyProbeSucceeded
+            ? (IsEnglish
+                ? "ℹ️ Device does not support optional FC 43/14, but responded to standard FC 03/04 register probes."
+                : "ℹ️ Cihaz opsiyonel FC 43/14 komutunu desteklemiyor (çoğu sensör/kontrolörde yoktur); ancak standart FC 03/04 kayıtlarına yanıt verdi.")
+            : (IsEnglish
+                ? $"⚠️ FC 43/14 failed ({fc43Reason}). Most temperature controllers/sensors only support FC 03/04. Use the Register Address Scanner on the right."
+                : $"⚠️ Cihaz FC 43/14 komutuna yanıt vermedi ({fc43Reason}). Çoğu sıcaklık kontrolörü ve sensör yalnızca FC 03/04 destekler; sağdaki 'Register Adres Tarayıcı'yı kullanın.");
+    }
+
+    private async Task TryAutoIdentifyDeviceAsync()
+    {
+        if (_transport is null || !IsConnected)
+            return;
+
+        try
+        {
+            DeviceIdentity id = await _deviceIdReader.ReadAsync(_transport, UnitId);
+            RunOnUi(() =>
+            {
+                DeviceIdRows.Clear();
+                DeviceIdRows.Add(new("Üretici (VendorName)", id.VendorName));
+                DeviceIdRows.Add(new("Ürün Kodu (ProductCode)", id.ProductCode));
+                DeviceIdRows.Add(new("Sürüm (Revision)", id.MajorMinorRevision));
+                DeviceIdRows.Add(new("Ürün Adı (ProductName)", id.ProductName));
+            });
+            await CheckProfileMatchAsync(id);
+        }
+        catch
+        {
+            // Device may not support FC 43/14; silently ignore on auto-connect.
+        }
+    }
+
+    private async Task CheckProfileMatchAsync(DeviceIdentity identity)
+    {
+        string profilesDir = Path.Combine(AppContext.BaseDirectory, "profiles");
+        var match = await _profileRepository.FindMatchingProfileAsync(identity, profilesDir);
+        if (match.HasValue)
+        {
+            _matchedProfilePath = match.Value.FilePath;
+            RunOnUi(() =>
+            {
+                ProfileMatchBannerText = $"Cihaz tanındı: {match.Value.Profile.DeviceInfo.Name} ({identity.VendorName} / {identity.ProductCode}). Profil yüklensin mi?";
+                IsProfileMatchBannerVisible = true;
+            });
+        }
+    }
+
+    [RelayCommand]
+    private async Task ScanSunSpecAsync()
+    {
+        if (_transport is null || !IsConnected)
+        {
+            SunSpecSummaryText = IsEnglish
+                ? "Please connect to a device first on the '🔌 Connection' tab."
+                : "Lütfen önce '🔌 Bağlantı' sekmesinden cihaza bağlanın.";
+            return;
+        }
+
+        try
+        {
+            ushort? customBase = ushort.TryParse(SunSpecBaseAddressText.Trim(), out ushort b) ? b : null;
+            SunSpecSummaryText = IsEnglish ? "Scanning SunSpec ('SunS')..." : "SunSpec ('SunS') taranıyor...";
+            SunSpecModels.Clear();
+
+            SunSpecScanResult result = await _sunSpecScanner.ScanAsync(_transport, UnitId, customBase);
+            SunSpecSummaryText = result.Message ?? string.Empty;
+
+            foreach (SunSpecModelBlock m in result.Models)
+                SunSpecModels.Add(m);
+
+            SelectedSunSpecModel = SunSpecModels.FirstOrDefault();
+        }
+        catch (Exception ex)
+        {
+            SunSpecSummaryText = $"SunSpec tarama hatası: {ex.Message}";
+            AddSystemLog(SunSpecSummaryText);
+        }
+    }
+
+    [RelayCommand]
+    private async Task StartAutoScanAsync()
+    {
+        if (_transport is null || !IsConnected)
+        {
+            ScanProgressText = IsEnglish
+                ? "Please connect to a device first on the '🔌 Connection' tab."
+                : "Lütfen önce '🔌 Bağlantı' sekmesinden cihaza bağlanın.";
+            return;
+        }
+
+        if (IsScanning)
+            return;
+
+        _scanCts = new CancellationTokenSource();
+        IsScanning = true;
+        AutoScanEntries.Clear();
+        ScanProgressPercent = 0;
+
+        ushort start = AddressConverter.ToZeroBased(ScanStartAddress, IsOneBasedAddressing ? 1 : 0, ScanArea);
+        ushort end = AddressConverter.ToZeroBased(ScanEndAddress, IsOneBasedAddressing ? 1 : 0, ScanArea);
+
+        var progress = new Progress<AddressScanProgress>(p =>
+        {
+            ScanProgressPercent = p.Total > 0 ? (double)p.Completed / p.Total * 100.0 : 100.0;
+            ScanProgressText = $"{p.Completed} / {p.Total} tarandı";
+            if (p.LatestEntry is not null)
+                AutoScanEntries.Add(p.LatestEntry);
+        });
+
+        try
+        {
+            await _addressScanner.ScanRangeAsync(_transport, UnitId, ScanArea, start, end, progress, _scanCts.Token);
+            int activeCount = AutoScanEntries.Count(e => e.Status == AddressScanStatus.Active);
+            ScanProgressText = $"Tamamlandı: {activeCount} aktif adres, {AutoScanEntries.Count - activeCount} boş/hata.";
+        }
+        catch (OperationCanceledException)
+        {
+            ScanProgressText = "Tarama iptal edildi.";
+        }
+        finally
+        {
+            IsScanning = false;
+            _scanCts?.Dispose();
+            _scanCts = null;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelAutoScan() => _scanCts?.Cancel();
+
+    [RelayCommand]
+    private void OpenAutoDeviceDiscovery() => SelectedTabIndex = 2;
+
+    [RelayCommand]
+    private void SelectAllBauds()
+    {
+        ScanBaud1200 = true;
+        ScanBaud2400 = true;
+        ScanBaud4800 = true;
+        ScanBaud9600 = true;
+        ScanBaud19200 = true;
+        ScanBaud38400 = true;
+        ScanBaud57600 = true;
+        ScanBaud115200 = true;
+    }
+
+    [RelayCommand]
+    private void SelectCommonBauds()
+    {
+        ScanBaud1200 = false;
+        ScanBaud2400 = false;
+        ScanBaud4800 = false;
+        ScanBaud9600 = true;
+        ScanBaud19200 = true;
+        ScanBaud38400 = true;
+        ScanBaud57600 = false;
+        ScanBaud115200 = true;
+    }
+
+    [RelayCommand]
+    private void SelectAllFramings()
+    {
+        ScanDataBits8 = true;
+        ScanDataBits7 = false;
+        ScanParityNone = true;
+        ScanParityEven = true;
+        ScanParityOdd = true;
+        ScanStopBits1 = true;
+        ScanStopBits2 = true;
+    }
+
+    [RelayCommand]
+    private void SelectStandardFramings()
+    {
+        ScanDataBits8 = true;
+        ScanDataBits7 = false;
+        ScanParityNone = true;
+        ScanParityEven = true;
+        ScanParityOdd = false;
+        ScanStopBits1 = true;
+        ScanStopBits2 = false;
+    }
+
+    [RelayCommand]
+    private void UseLocalSubnetForDiscovery()
+    {
+        (string start, string end) = ConnectionAutoDiscoverer.SuggestLocalSubnetRange();
+        DiscoveryStartIp = start;
+        DiscoveryEndIp = end;
+    }
+
+    [RelayCommand]
+    private void UseLocalhostForDiscovery()
+    {
+        DiscoveryStartIp = "127.0.0.1";
+        DiscoveryEndIp = "127.0.0.1";
+        DiscoveryPortsText = $"{SimulatorPort}, 502, 5502";
+    }
+
+    [RelayCommand]
+    private async Task StartDeviceDiscoveryAsync()
+    {
+        if (IsDiscoveringDevices)
+            return;
+
+        _discoveryCts = new CancellationTokenSource();
+        CancellationToken ct = _discoveryCts.Token;
+        IsDiscoveringDevices = true;
+        DiscoveredDevices.Clear();
+        DiscoveryProgressPercent = 0;
+
+        var progress = new Progress<ConnectionDiscoveryProgress>(p =>
+        {
+            if (!IsDiscoveringDevices || ct.IsCancellationRequested)
+                return;
+
+            DiscoveryProgressPercent = p.TotalSteps > 0 ? Math.Min(100.0, (double)p.CompletedSteps / p.TotalSteps * 100.0) : 100.0;
+            DiscoveryProgressText = $"({p.CompletedSteps}/{p.TotalSteps}) {p.CurrentTarget}";
+            if (p.FoundDevice is not null)
+                DiscoveredDevices.Add(p.FoundDevice);
+        });
+
+        try
+        {
+            if (SelectedDiscoveryMode.StartsWith("Seri", StringComparison.OrdinalIgnoreCase) ||
+                SelectedDiscoveryMode.StartsWith("Serial", StringComparison.OrdinalIgnoreCase))
+            {
+                bool isAllPorts = SelectedDiscoveryComPort is "Tüm COM Portları" or "All COM Ports";
+                IReadOnlyList<string> ports = isAllPorts
+                    ? AvailableComPorts.ToList()
+                    : [SelectedDiscoveryComPort];
+
+                if (ports.Count == 0)
+                {
+                    DiscoveryProgressText = IsEnglish
+                        ? "No active COM ports found on the system."
+                        : "Sistemde açık/tanımlı COM port bulunamadı.";
+                    return;
+                }
+
+                var bauds = new List<int>();
+                if (ScanBaud1200) bauds.Add(1200);
+                if (ScanBaud2400) bauds.Add(2400);
+                if (ScanBaud4800) bauds.Add(4800);
+                if (ScanBaud9600) bauds.Add(9600);
+                if (ScanBaud19200) bauds.Add(19200);
+                if (ScanBaud38400) bauds.Add(38400);
+                if (ScanBaud57600) bauds.Add(57600);
+                if (ScanBaud115200) bauds.Add(115200);
+
+                var dataBitsList = new List<int>();
+                if (ScanDataBits8) dataBitsList.Add(8);
+                if (ScanDataBits7) dataBitsList.Add(7);
+
+                var parities = new List<ModbusParity>();
+                if (ScanParityNone) parities.Add(ModbusParity.None);
+                if (ScanParityEven) parities.Add(ModbusParity.Even);
+                if (ScanParityOdd) parities.Add(ModbusParity.Odd);
+
+                var stopBitsList = new List<ModbusStopBits>();
+                if (ScanStopBits1) stopBitsList.Add(ModbusStopBits.One);
+                if (ScanStopBits2) stopBitsList.Add(ModbusStopBits.Two);
+
+                var framings = new List<(int, ModbusParity, ModbusStopBits)>();
+                foreach (int db in dataBitsList)
+                {
+                    foreach (ModbusParity par in parities)
+                    {
+                        foreach (ModbusStopBits sb in stopBitsList)
+                        {
+                            framings.Add((db, par, sb));
+                        }
+                    }
+                }
+
+                if (bauds.Count == 0 || framings.Count == 0)
+                {
+                    DiscoveryProgressText = IsEnglish
+                        ? "Please select at least one Baud rate, Data bit, Parity, and Stop bit option."
+                        : "Lütfen en az bir Baud hızı, Data biti, Eşlik (Parity) ve Stop biti seçin.";
+                    return;
+                }
+
+                var req = new SerialDiscoveryRequest
+                {
+                    TransportKind = DiscoverySerialTransport,
+                    PortNames = ports,
+                    BaudRates = bauds,
+                    Framings = framings,
+                    StartUnitId = DiscoveryStartUnitId,
+                    EndUnitId = DiscoveryEndUnitId,
+                    ProbeAddress = DiscoveryProbeAddress,
+                    TimeoutMs = DiscoveryTimeoutMs,
+                    StopOnFirstMatch = DiscoveryStopOnFirst
+                };
+
+                await Task.Run(() => _connectionDiscoverer.DiscoverSerialAsync(req, progress, ct), ct);
+            }
+            else
+            {
+                int[] ports = DiscoveryPortsText
+                    .Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(s => int.TryParse(s, out int p) ? p : -1)
+                    .Where(p => p is >= 1 and <= 65535)
+                    .Distinct()
+                    .ToArray();
+
+                if (ports.Length == 0)
+                    ports = [502];
+
+                var req = new TcpDiscoveryRequest
+                {
+                    TransportKind = DiscoveryTcpTransport,
+                    StartIp = DiscoveryStartIp,
+                    EndIp = DiscoveryEndIp,
+                    Ports = ports,
+                    StartUnitId = DiscoveryStartUnitId,
+                    EndUnitId = DiscoveryEndUnitId,
+                    ProbeAddress = DiscoveryProbeAddress,
+                    TimeoutMs = DiscoveryTimeoutMs,
+                    StopOnFirstMatch = DiscoveryStopOnFirst
+                };
+
+                await Task.Run(() => _connectionDiscoverer.DiscoverTcpAsync(req, progress, ct), ct);
+            }
+
+            DiscoveryProgressPercent = 100;
+            DiscoveryProgressText = IsEnglish
+                ? $"Scan completed. Found devices: {DiscoveredDevices.Count}"
+                : $"Tarama tamamlandı. Bulunan cihaz sayısı: {DiscoveredDevices.Count}";
+            AddSystemLog(DiscoveryProgressText);
+        }
+        catch (OperationCanceledException)
+        {
+            DiscoveryProgressText = IsEnglish
+                ? $"Scan stopped. Found devices: {DiscoveredDevices.Count}"
+                : $"Tarama durduruldu. Bulunan cihaz sayısı: {DiscoveredDevices.Count}";
+            AddSystemLog(DiscoveryProgressText);
+        }
+        catch (Exception ex)
+        {
+            DiscoveryProgressText = IsEnglish
+                ? $"Scan error: {ex.Message}"
+                : $"Tarama hatası: {ex.Message}";
+            AddSystemLog(DiscoveryProgressText);
+        }
+        finally
+        {
+            IsDiscoveringDevices = false;
+            _discoveryCts?.Dispose();
+            _discoveryCts = null;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelDeviceDiscovery()
+    {
+        if (_discoveryCts is not null && !_discoveryCts.IsCancellationRequested)
+        {
+            DiscoveryProgressText = IsEnglish
+                ? $"Stopping scan... Found devices: {DiscoveredDevices.Count}"
+                : $"Tarama durduruluyor... Bulunan cihaz sayısı: {DiscoveredDevices.Count}";
+            _discoveryCts.Cancel();
+        }
+    }
+
+    [RelayCommand]
+    private async Task ConnectToDiscoveredDeviceAsync(DiscoveredDeviceEntry? entry)
+    {
+        if (entry is null)
+            return;
+
+        ModbusConnectionOptions o = entry.Options;
+        SelectedTransport = o.TransportKind;
+        Host = o.Host;
+        Port = o.Port;
+        SelectedComPort = o.PortName;
+        BaudRate = o.BaudRate;
+        DataBits = o.DataBits;
+        SelectedParity = o.Parity;
+        SelectedStopBits = o.StopBits;
+        UnitId = o.UnitId;
+        TimeoutMs = o.TimeoutMs;
+        RetryCount = o.RetryCount;
+        AutoReconnect = o.AutoReconnect;
+
+        SelectedTabIndex = 1;
+        await ConnectAsync();
+    }
+
+    [RelayCommand]
+    private async Task ToggleLoggingAsync()
+    {
+        try
+        {
+            if (IsLogging)
+            {
+                await _dataLogger.StopAsync();
+                IsLogging = false;
+                AddSystemLog("Veri kaydı durduruldu.");
+            }
+            else
+            {
+                string? csv = EnableCsvLog ? CsvLogPath : null;
+                string? db = EnableSqliteLog ? SqliteLogPath : null;
+                if (csv is null && db is null)
+                {
+                    MessageBox.Show("CSV veya SQLite seçeneklerinden en az birini seçin.", "Veri Kaydı", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                await _dataLogger.StartAsync(csv, db);
+                IsLogging = true;
+                AddSystemLog($"Veri kaydı başlatıldı (CSV: {csv ?? "-"}, SQLite: {db ?? "-"}).");
+            }
+        }
+        catch (Exception ex)
+        {
+            AddSystemLog($"Veri kaydı hatası: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private void ClearSniffer()
+    {
+        _allSnifferFrames.Clear();
+        FilteredSnifferFrames.Clear();
+    }
+
+    public async Task ExportSnifferAsync(string filePath)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("ZamanDamgası;Yön;Protokol;UnitId;Başlık;PDU;Sağlama;HamHex;Özet");
+        foreach (RawFrameRecord f in FilteredSnifferFrames)
+        {
+            sb.AppendLine($"{f.TimestampFormatted};{f.DirectionText};{f.TransportKind};{f.UnitId};{f.HeaderHex};{f.PduHex};{f.ChecksumHex};{f.HexString};{f.Summary}");
+        }
+        await File.WriteAllTextAsync(filePath, sb.ToString(), new UTF8Encoding(true));
+        AddSystemLog($"Hex Sniffer çıktısı aktarıldı: {filePath}");
+    }
+
+    [RelayCommand]
+    private void ClearAlarms()
+    {
+        AlarmHistory.Clear();
+        _alarmManager.Reset();
+        ActiveAlarmCount = 0;
+    }
+
+    [RelayCommand]
+    private void ClearTrend() => TrendCleared?.Invoke();
+
+    private void OnRawFrameCaptured(object? sender, RawFrameRecord frame)
+    {
+        if (IsSnifferPaused)
+            return;
+
+        RunOnUi(() =>
+        {
+            _allSnifferFrames.Add(frame);
+            if (_allSnifferFrames.Count > 2000)
+                _allSnifferFrames.RemoveAt(0);
+
+            if (MatchesSnifferFilter(frame))
+            {
+                FilteredSnifferFrames.Add(frame);
+                if (FilteredSnifferFrames.Count > 2000)
+                    FilteredSnifferFrames.RemoveAt(0);
+            }
+        });
+    }
+
+    private void RebuildSnifferFilter()
+    {
+        FilteredSnifferFrames.Clear();
+        foreach (RawFrameRecord frame in _allSnifferFrames)
+        {
+            if (MatchesSnifferFilter(frame))
+                FilteredSnifferFrames.Add(frame);
+        }
+    }
+
+    private bool MatchesSnifferFilter(RawFrameRecord frame)
+    {
+        if (SnifferDirectionFilter == "TX" && frame.Direction != FrameDirection.Tx)
+            return false;
+        if (SnifferDirectionFilter == "RX" && frame.Direction != FrameDirection.Rx)
+            return false;
+        if (!string.IsNullOrWhiteSpace(SnifferSearchText))
+        {
+            bool matchHex = frame.HexString.Contains(SnifferSearchText, StringComparison.OrdinalIgnoreCase);
+            bool matchSummary = frame.Summary.Contains(SnifferSearchText, StringComparison.OrdinalIgnoreCase);
+            return matchHex || matchSummary;
+        }
+        return true;
+    }
+
+    private void AddSystemLog(string message)
+    {
+        RunOnUi(() =>
+        {
+            SystemLogs.Insert(0, $"[{DateTime.Now:HH:mm:ss.fff}] {message}");
+            if (SystemLogs.Count > 500)
+                SystemLogs.RemoveAt(SystemLogs.Count - 1);
+        });
+    }
+
+    private void RunOnUi(Action action)
+    {
+        if (_isDisposing)
+            return;
+
+        if (Application.Current?.Dispatcher is { } dispatcher)
+        {
+            if (dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+                return;
+
+            if (dispatcher.CheckAccess())
+                action();
+            else
+                dispatcher.BeginInvoke(action);
+        }
+        else
+        {
+            action();
+        }
+    }
+
+    private static bool ParseBoolInput(string text)
+    {
+        string t = text.Trim().ToLowerInvariant();
+        return t is "1" or "true" or "on" or "açık" or "evet";
+    }
+
+    private static ushort ParseUShortInput(string text)
+    {
+        string t = text.Trim();
+        if (t.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+            return ushort.Parse(t[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        return ushort.Parse(t, CultureInfo.InvariantCulture);
+    }
+
+    private static readonly HashSet<string> PersistedPropertyNames = new(StringComparer.Ordinal)
+    {
+        nameof(SelectedTabIndex),
+        nameof(SelectedTransport),
+        nameof(Host),
+        nameof(Port),
+        nameof(SelectedComPort),
+        nameof(BaudRate),
+        nameof(DataBits),
+        nameof(SelectedParity),
+        nameof(SelectedStopBits),
+        nameof(UnitId),
+        nameof(TimeoutMs),
+        nameof(RetryCount),
+        nameof(AutoReconnect),
+        nameof(SimulatorPort),
+        nameof(IsOneBasedAddressing),
+        nameof(PollIntervalMs),
+        nameof(PollOnlyFilteredRegisters),
+        nameof(RegisterSearchText),
+        nameof(SelectedRegisterAccessFilter),
+        nameof(SelectedManualFunction),
+        nameof(ManualAddress),
+        nameof(ManualCount),
+        nameof(ManualWriteValue),
+        nameof(InspectorArea),
+        nameof(InspectorAddress),
+        nameof(SelectedDiscoveryMode),
+        nameof(SelectedDiscoveryComPort),
+        nameof(DiscoverySerialTransport),
+        nameof(DiscoveryTcpTransport),
+        nameof(ScanBaud1200),
+        nameof(ScanBaud2400),
+        nameof(ScanBaud4800),
+        nameof(ScanBaud9600),
+        nameof(ScanBaud19200),
+        nameof(ScanBaud38400),
+        nameof(ScanBaud57600),
+        nameof(ScanBaud115200),
+        nameof(ScanDataBits8),
+        nameof(ScanDataBits7),
+        nameof(ScanParityNone),
+        nameof(ScanParityEven),
+        nameof(ScanParityOdd),
+        nameof(ScanStopBits1),
+        nameof(ScanStopBits2),
+        nameof(DiscoveryStartIp),
+        nameof(DiscoveryEndIp),
+        nameof(DiscoveryPortsText),
+        nameof(DiscoveryStartUnitId),
+        nameof(DiscoveryEndUnitId),
+        nameof(DiscoveryProbeAddress),
+        nameof(DiscoveryTimeoutMs),
+        nameof(DiscoveryStopOnFirst),
+        nameof(SunSpecBaseAddressText),
+        nameof(ScanArea),
+        nameof(ScanStartAddress),
+        nameof(ScanEndAddress),
+        nameof(SnifferDirectionFilter),
+        nameof(SnifferSearchText),
+        nameof(EnableCsvLog),
+        nameof(EnableSqliteLog),
+        nameof(CsvLogPath),
+        nameof(SqliteLogPath)
+    };
+
+    private void OnSelfPropertyChangedForPersistence(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_isLoadingSettings || _isDisposing || string.IsNullOrEmpty(e.PropertyName))
+            return;
+
+        if (PersistedPropertyNames.Contains(e.PropertyName))
+            SaveUserSettings();
+    }
+
+    public void SaveUserSettings()
+    {
+        if (_isLoadingSettings)
+            return;
+
+        try
+        {
+            bool isNetworkDisc = SelectedDiscoveryMode.StartsWith("Ağ", StringComparison.OrdinalIgnoreCase) ||
+                                 SelectedDiscoveryMode.StartsWith("Network", StringComparison.OrdinalIgnoreCase);
+
+            var s = new PersistentUserSettings
+            {
+                SelectedTabIndex = SelectedTabIndex,
+                SelectedTransport = SelectedTransport,
+                Host = Host,
+                Port = Port,
+                SelectedComPort = SelectedComPort,
+                BaudRate = BaudRate,
+                DataBits = DataBits,
+                SelectedParity = SelectedParity,
+                SelectedStopBits = SelectedStopBits,
+                UnitId = UnitId,
+                TimeoutMs = TimeoutMs,
+                RetryCount = RetryCount,
+                AutoReconnect = AutoReconnect,
+                SimulatorPort = SimulatorPort,
+                ActiveProfileId = _activeProfile?.ProfileId,
+                ActiveProfileFilePath = _activeProfileFilePath ?? SelectedCatalogProfile?.FilePath,
+                IsOneBasedAddressing = IsOneBasedAddressing,
+                PollIntervalMs = PollIntervalMs,
+                PollOnlyFilteredRegisters = PollOnlyFilteredRegisters,
+                RegisterSearchText = RegisterSearchText,
+                RegisterAccessFilterIndex = Math.Max(0, RegisterAccessFilterOptions.IndexOf(SelectedRegisterAccessFilter)),
+                SelectedManualFunction = SelectedManualFunction,
+                ManualAddress = ManualAddress,
+                ManualCount = ManualCount,
+                ManualWriteValue = ManualWriteValue,
+                InspectorArea = InspectorArea,
+                InspectorAddress = InspectorAddress,
+                DiscoveryModeIsNetwork = isNetworkDisc,
+                SelectedDiscoveryComPort = SelectedDiscoveryComPort,
+                DiscoverySerialTransport = DiscoverySerialTransport,
+                DiscoveryTcpTransport = DiscoveryTcpTransport,
+                ScanBaud1200 = ScanBaud1200,
+                ScanBaud2400 = ScanBaud2400,
+                ScanBaud4800 = ScanBaud4800,
+                ScanBaud9600 = ScanBaud9600,
+                ScanBaud19200 = ScanBaud19200,
+                ScanBaud38400 = ScanBaud38400,
+                ScanBaud57600 = ScanBaud57600,
+                ScanBaud115200 = ScanBaud115200,
+                ScanDataBits8 = ScanDataBits8,
+                ScanDataBits7 = ScanDataBits7,
+                ScanParityNone = ScanParityNone,
+                ScanParityEven = ScanParityEven,
+                ScanParityOdd = ScanParityOdd,
+                ScanStopBits1 = ScanStopBits1,
+                ScanStopBits2 = ScanStopBits2,
+                DiscoveryStartIp = DiscoveryStartIp,
+                DiscoveryEndIp = DiscoveryEndIp,
+                DiscoveryPortsText = DiscoveryPortsText,
+                DiscoveryStartUnitId = DiscoveryStartUnitId,
+                DiscoveryEndUnitId = DiscoveryEndUnitId,
+                DiscoveryProbeAddress = DiscoveryProbeAddress,
+                DiscoveryTimeoutMs = DiscoveryTimeoutMs,
+                DiscoveryStopOnFirst = DiscoveryStopOnFirst,
+                SunSpecBaseAddressText = SunSpecBaseAddressText,
+                ScanArea = ScanArea,
+                ScanStartAddress = ScanStartAddress,
+                ScanEndAddress = ScanEndAddress,
+                SnifferDirectionFilterIndex = Math.Max(0, SnifferFilterOptions.IndexOf(SnifferDirectionFilter)),
+                SnifferSearchText = SnifferSearchText,
+                EnableCsvLog = EnableCsvLog,
+                EnableSqliteLog = EnableSqliteLog,
+                CsvLogPath = CsvLogPath,
+                SqliteLogPath = SqliteLogPath
+            };
+
+            string json = JsonSerializer.Serialize(s, SettingsJsonOptions);
+            File.WriteAllText(UserSettingsFilePath, json, Encoding.UTF8);
+        }
+        catch
+        {
+        }
+    }
+
+    public void LoadUserSettings()
+    {
+        if (!File.Exists(UserSettingsFilePath))
+            return;
+
+        _isLoadingSettings = true;
+        try
+        {
+            string json = File.ReadAllText(UserSettingsFilePath, Encoding.UTF8);
+            PersistentUserSettings? s = JsonSerializer.Deserialize<PersistentUserSettings>(json);
+            if (s is null)
+                return;
+
+            // 1. Restore Device Profile first (so subsequent Timeout/PollInterval overrides win)
+            ProfileCatalogEntry? matchedCatalog = null;
+            if (!string.IsNullOrWhiteSpace(s.ActiveProfileId))
+            {
+                matchedCatalog = AvailableProfiles.FirstOrDefault(p =>
+                    p.ProfileId.Equals(s.ActiveProfileId, StringComparison.OrdinalIgnoreCase));
+            }
+
+            string? profilePathToLoad = matchedCatalog?.FilePath;
+            if (string.IsNullOrWhiteSpace(profilePathToLoad) &&
+                !string.IsNullOrWhiteSpace(s.ActiveProfileFilePath) &&
+                File.Exists(s.ActiveProfileFilePath))
+            {
+                profilePathToLoad = s.ActiveProfileFilePath;
+            }
+
+            if (!string.IsNullOrWhiteSpace(profilePathToLoad) && File.Exists(profilePathToLoad))
+            {
+                try
+                {
+                    DeviceProfile loadedProfile = _profileRepository.LoadAsync(profilePathToLoad).GetAwaiter().GetResult();
+                    _activeProfileFilePath = profilePathToLoad;
+                    ApplyProfile(loadedProfile);
+                }
+                catch
+                {
+                }
+            }
+
+            // 2. Restore Connection & Simulator Settings
+            SelectedTransport = s.SelectedTransport;
+            if (!string.IsNullOrWhiteSpace(s.Host))
+                Host = s.Host;
+            if (s.Port is >= 1 and <= 65535)
+                Port = s.Port;
+
+            if (!string.IsNullOrWhiteSpace(s.SelectedComPort))
+            {
+                if (!AvailableComPorts.Contains(s.SelectedComPort))
+                    AvailableComPorts.Add(s.SelectedComPort);
+                SelectedComPort = s.SelectedComPort;
+            }
+
+            if (BaudRates.Contains(s.BaudRate))
+                BaudRate = s.BaudRate;
+            if (DataBitsOptions.Contains(s.DataBits))
+                DataBits = s.DataBits;
+            SelectedParity = s.SelectedParity;
+            SelectedStopBits = s.SelectedStopBits;
+            if (s.UnitId >= 1)
+                UnitId = s.UnitId;
+            if (s.TimeoutMs >= 50)
+                TimeoutMs = s.TimeoutMs;
+            if (s.RetryCount >= 0)
+                RetryCount = s.RetryCount;
+            AutoReconnect = s.AutoReconnect;
+            if (s.SimulatorPort is >= 1 and <= 65535)
+                SimulatorPort = s.SimulatorPort;
+
+            // 3. Restore Live Monitor & Addressing Settings
+            IsOneBasedAddressing = s.IsOneBasedAddressing;
+            if (s.PollIntervalMs >= 100)
+                PollIntervalMs = s.PollIntervalMs;
+            PollOnlyFilteredRegisters = s.PollOnlyFilteredRegisters;
+            RegisterSearchText = s.RegisterSearchText ?? string.Empty;
+            if (s.RegisterAccessFilterIndex >= 0 && s.RegisterAccessFilterIndex < RegisterAccessFilterOptions.Count)
+                SelectedRegisterAccessFilter = RegisterAccessFilterOptions[s.RegisterAccessFilterIndex];
+
+            SelectedManualFunction = s.SelectedManualFunction;
+            ManualAddress = s.ManualAddress;
+            if (s.ManualCount >= 1)
+                ManualCount = s.ManualCount;
+            if (!string.IsNullOrWhiteSpace(s.ManualWriteValue))
+                ManualWriteValue = s.ManualWriteValue;
+            InspectorArea = s.InspectorArea;
+            InspectorAddress = s.InspectorAddress;
+
+            // 4. Restore Auto Device Discovery Settings
+            if (DiscoveryModes.Count >= 2)
+                SelectedDiscoveryMode = DiscoveryModes[s.DiscoveryModeIsNetwork ? 1 : 0];
+
+            if (!string.IsNullOrWhiteSpace(s.SelectedDiscoveryComPort))
+            {
+                bool isAllCom = s.SelectedDiscoveryComPort is "Tüm COM Portları" or "All COM Ports";
+                if (isAllCom)
+                {
+                    SelectedDiscoveryComPort = IsEnglish ? "All COM Ports" : "Tüm COM Portları";
+                }
+                else
+                {
+                    if (!DiscoveryComPortOptions.Contains(s.SelectedDiscoveryComPort))
+                        DiscoveryComPortOptions.Add(s.SelectedDiscoveryComPort);
+                    SelectedDiscoveryComPort = s.SelectedDiscoveryComPort;
+                }
+            }
+
+            DiscoverySerialTransport = s.DiscoverySerialTransport;
+            DiscoveryTcpTransport = s.DiscoveryTcpTransport;
+            ScanBaud1200 = s.ScanBaud1200;
+            ScanBaud2400 = s.ScanBaud2400;
+            ScanBaud4800 = s.ScanBaud4800;
+            ScanBaud9600 = s.ScanBaud9600;
+            ScanBaud19200 = s.ScanBaud19200;
+            ScanBaud38400 = s.ScanBaud38400;
+            ScanBaud57600 = s.ScanBaud57600;
+            ScanBaud115200 = s.ScanBaud115200;
+            ScanDataBits8 = s.ScanDataBits8;
+            ScanDataBits7 = s.ScanDataBits7;
+            ScanParityNone = s.ScanParityNone;
+            ScanParityEven = s.ScanParityEven;
+            ScanParityOdd = s.ScanParityOdd;
+            ScanStopBits1 = s.ScanStopBits1;
+            ScanStopBits2 = s.ScanStopBits2;
+
+            if (!string.IsNullOrWhiteSpace(s.DiscoveryStartIp))
+                DiscoveryStartIp = s.DiscoveryStartIp;
+            if (!string.IsNullOrWhiteSpace(s.DiscoveryEndIp))
+                DiscoveryEndIp = s.DiscoveryEndIp;
+            if (!string.IsNullOrWhiteSpace(s.DiscoveryPortsText))
+                DiscoveryPortsText = s.DiscoveryPortsText;
+            if (s.DiscoveryStartUnitId >= 1)
+                DiscoveryStartUnitId = s.DiscoveryStartUnitId;
+            if (s.DiscoveryEndUnitId >= 1)
+                DiscoveryEndUnitId = s.DiscoveryEndUnitId;
+            DiscoveryProbeAddress = s.DiscoveryProbeAddress;
+            if (s.DiscoveryTimeoutMs >= 30)
+                DiscoveryTimeoutMs = s.DiscoveryTimeoutMs;
+            DiscoveryStopOnFirst = s.DiscoveryStopOnFirst;
+
+            // 5. Restore Discovery & Address Scan Settings
+            if (!string.IsNullOrWhiteSpace(s.SunSpecBaseAddressText))
+                SunSpecBaseAddressText = s.SunSpecBaseAddressText;
+            ScanArea = s.ScanArea;
+            ScanStartAddress = s.ScanStartAddress;
+            ScanEndAddress = s.ScanEndAddress;
+
+            // 6. Restore Sniffer, Trend & Logging Settings
+            if (s.SnifferDirectionFilterIndex >= 0 && s.SnifferDirectionFilterIndex < SnifferFilterOptions.Count)
+                SnifferDirectionFilter = SnifferFilterOptions[s.SnifferDirectionFilterIndex];
+            SnifferSearchText = s.SnifferSearchText ?? string.Empty;
+            EnableCsvLog = s.EnableCsvLog;
+            EnableSqliteLog = s.EnableSqliteLog;
+            if (!string.IsNullOrWhiteSpace(s.CsvLogPath))
+                CsvLogPath = s.CsvLogPath;
+            if (!string.IsNullOrWhiteSpace(s.SqliteLogPath))
+                SqliteLogPath = s.SqliteLogPath;
+
+            // 7. Restore Active Tab Index
+            if (s.SelectedTabIndex is >= 0 and <= 7)
+                SelectedTabIndex = s.SelectedTabIndex;
+        }
+        catch
+        {
+        }
+        finally
+        {
+            _isLoadingSettings = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
+        SaveUserSettings();
+        _isDisposing = true;
+        StopPolling();
+        try { _scanCts?.Cancel(); } catch { }
+        try { _discoveryCts?.Cancel(); } catch { }
+
+        if (_transport is not null)
+        {
+            try { await _transport.DisposeAsync().ConfigureAwait(false); } catch { }
+            _transport = null;
+        }
+
+        try { await _dataLogger.DisposeAsync().ConfigureAwait(false); } catch { }
+        try { await _simulator.DisposeAsync().ConfigureAwait(false); } catch { }
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
+        SaveUserSettings();
+        _isDisposing = true;
+        StopPolling();
+        try { _scanCts?.Cancel(); } catch { }
+        try { _discoveryCts?.Cancel(); } catch { }
+        _dataLogger.Dispose();
+        _simulator.Dispose();
+    }
+}

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://modbusstudio.local/profiles/schema.json",
+  "title": "ModbusStudio Device Profile Schema",
+  "type": "object",
+  "required": ["schemaVersion", "profileId", "deviceInfo", "registers"],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "profileId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "deviceInfo": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "vendorName": { "type": "string" },
+        "productCode": { "type": "string" },
+        "revision": { "type": "string" },
+        "autoMatchFc43": { "type": "boolean", "default": true }
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "properties": {
+        "addressBase": { "type": "integer", "enum": [0, 1], "default": 0 },
+        "byteOrder": { "type": "string", "enum": ["ABCD", "DCBA", "CDAB", "BADC"], "default": "ABCD" },
+        "pollIntervalMs": { "type": "integer", "minimum": 50, "default": 1000 },
+        "timeoutMs": { "type": "integer", "minimum": 50, "default": 1000 },
+        "retryCount": { "type": "integer", "minimum": 0, "maximum": 10, "default": 2 }
+      }
+    },
+    "registers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "area", "functionCode", "address", "length", "dataType"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "area": {
+            "type": "string",
+            "enum": ["Coil", "DiscreteInput", "HoldingRegister", "InputRegister"]
+          },
+          "functionCode": { "type": "integer", "enum": [1, 2, 3, 4] },
+          "writeFunctionCode": { "type": "integer", "enum": [5, 6, 15, 16] },
+          "address": { "type": "integer", "minimum": 0, "maximum": 65535 },
+          "length": { "type": "integer", "minimum": 1, "maximum": 125 },
+          "dataType": {
+            "type": "string",
+            "enum": ["Bool", "Int16", "UInt16", "Int32", "UInt32", "Float32", "Float64", "Hex", "Binary", "AsciiString"]
+          },
+          "byteOrder": { "type": "string", "enum": ["ABCD", "DCBA", "CDAB", "BADC"] },
+          "scale": { "type": "number", "default": 1.0 },
+          "offset": { "type": "number", "default": 0.0 },
+          "unit": { "type": "string" },
+          "access": { "type": "string", "enum": ["ReadOnly", "ReadWrite", "WriteOnly"], "default": "ReadOnly" },
+          "alarmLow": { "type": "number" },
+          "alarmHigh": { "type": "number" },
+          "minValue": { "type": "number" },
+          "maxValue": { "type": "number" },
+          "description": { "type": "string" },
+          "bitLabels": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

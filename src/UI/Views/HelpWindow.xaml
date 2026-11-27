@@ -1,0 +1,611 @@
+<Window x:Class="ModbusStudio.UI.Views.HelpWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Modbus Finder-Tester — Yardım, Modbus Adres Yorumlama &amp; Cihaz Kılavuzu | asriakdeniz@gmail.com - www.asriakdeniz.com"
+        Width="940" Height="720"
+        MinWidth="680" MinHeight="500"
+        WindowStartupLocation="CenterOwner"
+        Background="#F1F5F9"
+        FontFamily="Segoe UI">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ==================== TOP HEADER BANNER ==================== -->
+        <Border Grid.Row="0" Background="#0F172A" Padding="18,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="#0284C7" CornerRadius="8" Width="42" Height="42" Margin="0,0,12,0">
+                        <TextBlock Text="MB" FontWeight="Black" FontSize="15" Foreground="White"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtHeaderTitle"
+                                   Text="Modbus Finder-Tester — Kullanım Kılavuzu &amp; Modbus Adres Yorumlama Rehberi"
+                                   Foreground="White" FontSize="16" FontWeight="Bold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="TxtHeaderSubtitle"
+                                   Text="0-Tabanlı / 1-Tabanlı (40001) Adres Dönüşümü, Hex (0xXXXX), Endianness (ABCD/CDAB), Fonksiyon Kodları ve RS-485 Pinleri"
+                                   Foreground="#94A3B8" FontSize="11.8" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Bilingual Switcher -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnLangTr" Content="🇹🇷 Türkçe" Background="#0284C7" Foreground="White"
+                            Width="104" Height="30" Padding="4,0" FontWeight="SemiBold" FontSize="12" BorderThickness="0" Cursor="Hand"
+                            Margin="0,0,6,0" Click="BtnLangTr_Click"/>
+                    <Button x:Name="BtnLangEn" Content="🇬🇧 English" Background="#334155" Foreground="White"
+                            Width="104" Height="30" Padding="4,0" FontWeight="SemiBold" FontSize="12" BorderThickness="0" Cursor="Hand"
+                            Click="BtnLangEn_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ==================== MAIN SCROLLABLE RICH CARD CONTENT ==================== -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,12">
+            <StackPanel>
+
+                <!-- ========================================================================= -->
+                <!-- TURKISH RICH CARD PANEL                                                   -->
+                <!-- ========================================================================= -->
+                <StackPanel x:Name="PnlHelpContentTr">
+
+                    <!-- KART 0: SİSTEM ÖZETİ -->
+                    <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="15,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="📘 Modbus Finder-Tester — Endüstriyel Modbus İstemci, Tanılama, Simülasyon ve Canlı İzleme"
+                                       Foreground="#38BDF8" FontSize="14" FontWeight="Bold" Margin="0,0,0,5"/>
+                            <TextBlock Foreground="#E2E8F0" FontSize="12.2" TextWrapping="Wrap" Margin="0,0,0,8">
+                                Modbus Finder-Tester; sahadaki Modbus RTU, Modbus ASCII, Modbus TCP ve RTU-over-TCP cihazlarına bağlanmak, haberleşme parametresi bilinmeyen cihazları otomatik bulmak, hazır cihaz profilleriyle (Omron, Autonics, Fuji, Carel, Puls, STAUFF) canlı izleme/yazma yapmak ve ham Hex paket trafiğini analiz etmek için tasarlanmıştır. Fiziksel cihaz yokken üst bardaki Dahili Simülatör ile tüm fonksiyonlar test edilebilir.
+                            </TextBlock>
+                            <WrapPanel>
+                                <Border Background="#0F172A" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                                    <TextBlock Text="Protokoller: TCP • RTU • ASCII • RTU-over-TCP" Foreground="#38BDF8" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                                <Border Background="#0F172A" BorderBrush="#10B981" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                                    <TextBlock Text="Fonksiyonlar: FC01..FC06, FC15, FC16, FC43/14, SunSpec" Foreground="#34D399" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                                <Border Background="#0F172A" BorderBrush="#A855F7" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                                    <TextBlock Text="4 Endian Modu: ABCD • CDAB • BADC • DCBA" Foreground="#C4B5FD" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                                <Border Background="#0F172A" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                                    <TextBlock Text="Veri Kaydı: Canlı ScottPlot Trend • CSV • SQLite" Foreground="#FCD34D" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                                <Border Background="#0F172A" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,0,2">
+                                    <TextBlock Text="📧 asriakdeniz@gmail.com - www.asriakdeniz.com" Foreground="#38BDF8" FontSize="11" FontWeight="Bold"/>
+                                </Border>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- KART 1: MODBUS ADRESLERİNİ YORUMLAMA REHBERİ (0-TABANLI / 1-TABANLI / HEX) -->
+                    <Border Background="#F0FDF4" BorderBrush="#86EFAC" BorderThickness="1.5" CornerRadius="8" Padding="15,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <Button Content="📋 Adres Dönüşüm Tablosunu Kopyala"
+                                        Width="245" Height="28" Padding="4,0"
+                                        Background="#0F766E" Foreground="White" FontWeight="SemiBold"
+                                        FontSize="11.5" BorderThickness="0" Cursor="Hand"
+                                        DockPanel.Dock="Right" Click="BtnCopyAddressGuide_Click"/>
+                                <TextBlock Text="1. Modbus Adreslerini Yorumlama Rehberi (Modicon 1-Tabanlı vs 0-Tabanlı vs Hex)"
+                                           FontWeight="Bold" Foreground="#166534" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            </DockPanel>
+
+                            <TextBlock Foreground="#1E293B" FontSize="12.2" TextWrapping="Wrap" Margin="0,0,0,8">
+                                Üretici kılavuzlarında Modbus adresleri <Bold>3 farklı biçimde</Bold> yazılır. Kablo üzerinde (protokol PDU çerçevesinde) gönderilen adres <Bold>her zaman 0-tabanlıdır (0x0000..0xFFFF / 0..65535)</Bold>. Kılavuzdaki adresi doğru yorumlamak için şu kuralları kullanın:
+                            </TextBlock>
+
+                            <!-- MODICON TABLOSU -->
+                            <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" ClipToBounds="True" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <Grid Background="#1E293B">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="155"/>
+                                            <ColumnDefinition Width="165"/>
+                                            <ColumnDefinition Width="115"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Bölge (Area)" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="1-Tabanlı (Modicon 5/6 Hane)" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="Fonksiyon Kodu" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="0-Tabanlı Protokol Adresi Hesabı &amp; Örnek" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="White">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="155"/><ColumnDefinition Width="165"/><ColumnDefinition Width="115"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Coil (Çıkış Biti - R/W)" FontWeight="Bold" Foreground="#0F172A" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="00001..09999 (000001..)" FontFamily="Consolas" Foreground="#0369A1" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="FC 01 / 05 / 15" FontFamily="Consolas" FontWeight="SemiBold" Foreground="#059669" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="Adres - 1   (Örn: 00001 → 0,  00016 → 15 [0x000F])" Foreground="#334155" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="#F8FAFC">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="155"/><ColumnDefinition Width="165"/><ColumnDefinition Width="115"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Discrete Input (Giriş - RO)" FontWeight="Bold" Foreground="#0F172A" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="10001..19999 (100001..)" FontFamily="Consolas" Foreground="#0369A1" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="FC 02" FontFamily="Consolas" FontWeight="SemiBold" Foreground="#0284C7" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="Adres - 10001 (Örn: 10001 → 0,  10008 → 7 [0x0007])" Foreground="#334155" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="White">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="155"/><ColumnDefinition Width="165"/><ColumnDefinition Width="115"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Input Register (16-bit RO)" FontWeight="Bold" Foreground="#0F172A" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="30001..39999 (300001..)" FontFamily="Consolas" Foreground="#0369A1" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="FC 04" FontFamily="Consolas" FontWeight="SemiBold" Foreground="#0284C7" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="Adres - 30001 (Örn: 30001 → 0,  31001 → 1000 [0x03E8])" Foreground="#334155" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="#F8FAFC">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="155"/><ColumnDefinition Width="165"/><ColumnDefinition Width="115"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Holding Register (16-bit R/W)" FontWeight="Bold" Foreground="#0F172A" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="40001..49999 (400001..)" FontFamily="Consolas" Foreground="#0369A1" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="FC 03 / 06 / 16" FontFamily="Consolas" FontWeight="SemiBold" Foreground="#059669" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="Adres - 40001 (Örn: 40001 → 0,  40101 → 100 [0x0064])" Foreground="#334155" Padding="8,5"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 2 ALT KART: HEX ADRESLER & KAYMA (+1/-1) PROBLEMİ -->
+                            <UniformGrid Columns="2">
+                                <Border Background="White" BorderBrush="#86EFAC" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,5,0">
+                                    <StackPanel>
+                                        <TextBlock Text="🔢 Hexadecimal (0xXXXX / XXXXh) Adresleri Yorumlama" FontWeight="Bold" Foreground="#15803D" FontSize="12.2" Margin="0,0,0,4"/>
+                                        <TextBlock Foreground="#334155" FontSize="11.5" TextWrapping="Wrap">
+                                            • Omron (`0x2000`, `0x2103`), Autonics (`0x03E8`), Fuji (`0001H`) gibi kılavuzlarda verilen Hex adresler <Bold>doğrudan 0-tabanlı protokol adresidir</Bold> (40001 çıkarılmaz!).&#x0a;
+                                            • <Bold>Örnek 1 (Omron E5DC PV):</Bold> `0x2000` (Hex) = `8192` (0-tabanlı Decimal).&#x0a;
+                                            • <Bold>Örnek 2 (Autonics TM4 CH1 PV):</Bold> `0x03E8` (Hex) = `1000` (0-tabanlı) = `31001` (1-tabanlı Input Reg).&#x0a;
+                                            • <Bold>Örnek 3 (Puls HGX-1050):</Bold> Kılavuzda `0-40001`, `1-40002`, `A-40011`, `B-40012` yazar → Soldaki `0..B` 0-tabanlı Hex adresi (`0..11`), sağdaki `40001..40012` 1-tabanlı Modicon adresidir.
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="White" BorderBrush="#86EFAC" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="5,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="⚠️ '1 Adres Kayma' (+/- 1 Offset) Sorunu Nasıl Anlaşılır?" FontWeight="Bold" Foreground="#B45309" FontSize="12.2" Margin="0,0,0,4"/>
+                                        <TextBlock Foreground="#334155" FontSize="11.5" TextWrapping="Wrap">
+                                            • Bazı üreticiler (örn. Carel, bazı PLC/HMI tabloları) `40001` ön ekini yazmadan <Bold>1'den başlayan (1-based)</Bold> sıra numarası verirken, bazıları <Bold>0'dan başlayan (0-based)</Bold> adres verir.&#x0a;
+                                            • Okuduğunuz değer bir yan satırdaki parametreye ait çıkıyorsa veya 32-bit Float değer bozuk (`NaN` / `1.4e-41`) görünüyorsa adresiniz <Bold>1 eksik veya 1 fazladır</Bold>.&#x0a;
+                                            • <Bold>İpucu:</Bold> Araç çubuğundaki <Bold>'1-Tabanlı (40001)'</Bold> kutusunu işaretleyerek tabloyu 40001/30001 görünümüne geçirebilir, Arama kutusuna hem `8451` hem `0x2103` yazarak arama yapabilirsiniz.
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+
+                            <TextBlock x:Name="TxtCopyFeedbackTr" Text="" Foreground="#15803D" FontWeight="Bold" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- KART 2: VERİ TİPLERİ, ENDIANNESS (ABCD/CDAB/BADC/DCBA), ÖLÇEKLEME VE İŞARETLİ SAYILAR -->
+                    <Border Background="#EFF6FF" BorderBrush="#93C5FD" BorderThickness="1.5" CornerRadius="8" Padding="15,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="2. Veri Tipleri, 32-Bit Bayt Sıralaması (Endianness: ABCD / CDAB / BADC / DCBA) ve Ölçekleme"
+                                       FontWeight="Bold" Foreground="#1E40AF" FontSize="14" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                            <TextBlock Foreground="#1E293B" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8">
+                                Standart bir Modbus register'ı <Bold>16-bit (2 Bayt = 1 Word)</Bold> büyüklüğündedir. 32-bit (`Int32`, `UInt32`, `Float32`) veriler ardışık <Bold>2 register</Bold> (`Reg[N]` ve `Reg[N+1]`), 64-bit (`Float64`) veriler ise ardışık <Bold>4 register</Bold> kaplar:
+                            </TextBlock>
+
+                            <UniformGrid Columns="2" Margin="0,0,0,8">
+                                <Border Background="White" BorderBrush="#93C5FD" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,5,0">
+                                    <StackPanel>
+                                        <TextBlock Text="🔄 32-Bit Bayt / Kelime Sıralaması (Örnek: 0x12345678)" FontWeight="Bold" Foreground="#1D4ED8" FontSize="12.2" Margin="0,0,0,4"/>
+                                        <TextBlock Foreground="#334155" FontSize="11.5" TextWrapping="Wrap">
+                                            • <Bold>ABCD (Big-Endian — Standart):</Bold> `Reg[N]=0x1234 (Üst/HI)`, `Reg[N+1]=0x5678 (Alt/LO)` → `Değer = 65536 × Reg[N] + Reg[N+1]` (Omron, STAUFF, Siemens, Autonics).&#x0a;
+                                            • <Bold>CDAB (Word-Swap / Mid-Little-Endian):</Bold> `Reg[N]=0x5678 (Alt/LO)`, `Reg[N+1]=0x1234 (Üst/HI)` → `Değer = 65536 × Reg[N+1] + Reg[N]` (Carel uChiller, Schneider, enerji analizörleri).&#x0a;
+                                            • <Bold>BADC (Byte-Swap):</Bold> `Reg[N]=0x3412`, `Reg[N+1]=0x7856`.&#x0a;
+                                            • <Bold>DCBA (Little-Endian):</Bold> `Reg[N]=0x7856`, `Reg[N+1]=0x3412`.&#x0a;
+                                            • <Bold>Pratik Çözüm:</Bold> Sağ paneldeki <Bold>🔬 Çoklu Veri Tipi Çözümleyici</Bold> seçili adresten 4 register okuyup tüm `ABCD / CDAB / DCBA / BADC` kombinasyonlarını aynı anda gösterir!
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="White" BorderBrush="#93C5FD" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="5,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="📐 İşaretli Sayılar (Int16 vs UInt16) &amp; Ölçekleme (Scale)" FontWeight="Bold" Foreground="#0369A1" FontSize="12.2" Margin="0,0,0,4"/>
+                                        <TextBlock Foreground="#334155" FontSize="11.5" TextWrapping="Wrap">
+                                            • <Bold>UInt16 (İşaretsiz):</Bold> `0 .. 65535` aralığındadır.&#x0a;
+                                            • <Bold>Int16 (İşaretli — Two's Complement):</Bold> `-32768 .. +32767` aralığındadır. Negatif bir sıcaklık (örn. `-1.0 °C` → ham `-10`) `UInt16` olarak okunursa `65526 (0xFFF6)` görünür! `-1` değeri `65535 (0xFFFF)`, `-32768` değeri `0x8000` (STAUFF'ta 'Sonuç Yok') olarak kodlanır.&#x0a;
+                                            • <Bold>Ölçek (Scale) ve Ofset:</Bold> Cihazlar ondalıklı sayıları tam sayı olarak tutar (örn. `25.4 °C` → ham `254`, `Scale = 0.1`; `56.78 %RH` → ham `5678`, `Scale = 0.01`).&#x0a;
+                                            • <Bold>Formül:</Bold> `Ölçekli Değer = (Ham Değer × Scale) + Offset`. Değer yazarken `25.4` yazdığınızda program otomatik olarak `254` gönderir.
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- KART 3: MODBUS FONKSİYON KODLARI & İSTİSNA (EXCEPTION) HATA KODLARI -->
+                    <Border Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1.5" CornerRadius="8" Padding="15,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="3. Modbus Fonksiyon Kodları (FC) ve Cihaz İstisna (Exception) Hata Kodları"
+                                       FontWeight="Bold" Foreground="#92400E" FontSize="14" Margin="0,0,0,8" TextWrapping="Wrap"/>
+
+                            <UniformGrid Columns="2">
+                                <Border Background="White" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,5,0">
+                                    <StackPanel>
+                                        <TextBlock Text="📡 Standart Fonksiyon Kodları" FontWeight="Bold" Foreground="#B45309" FontSize="12.2" Margin="0,0,0,4"/>
+                                        <TextBlock Foreground="#334155" FontSize="11.5" TextWrapping="Wrap">
+                                            • <Bold>FC 01 (0x01):</Bold> Read Coils (Çıkış bitlerini oku)&#x0a;
+                                            • <Bold>FC 02 (0x02):</Bold> Read Discrete Inputs (Giriş bitlerini oku)&#x0a;
+                                            • <Bold>FC 03 (0x03):</Bold> Read Holding Registers (16-bit R/W kayıtları oku)&#x0a;
+                                            • <Bold>FC 04 (0x04):</Bold> Read Input Registers (16-bit RO kayıtları oku)&#x0a;
+                                            • <Bold>FC 05 (0x05):</Bold> Write Single Coil (Tek çıkış bitine `0xFF00`/`0x0000` yaz)&#x0a;
+                                            • <Bold>FC 06 (0x06):</Bold> Write Single Register (Tek 16-bit kayda yaz)&#x0a;
+                                            • <Bold>FC 15 (0x0F):</Bold> Write Multiple Coils (Çoklu bit yaz)&#x0a;
+                                            • <Bold>FC 16 (0x10):</Bold> Write Multiple Registers (32-bit veya çoklu 16-bit yaz)&#x0a;
+                                            • <Bold>FC 43/14 (0x2B/0x0E):</Bold> Read Device Identification (Üretici/Model oku)
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="White" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="5,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="🚨 Modbus İstisna (Exception) Kodları ve Çözümleri" FontWeight="Bold" Foreground="#DC2626" FontSize="12.2" Margin="0,0,0,4"/>
+                                        <TextBlock Foreground="#334155" FontSize="11.5" TextWrapping="Wrap">
+                                            • <Bold>Kod 01 (Geçersiz Fonksiyon):</Bold> Cihaz bu FC'yi desteklemiyor (Örn. Omron 4-byte modda `FC 06` yerine `FC 16` ister; salt okunur kayda yazma denendi).&#x0a;
+                                            • <Bold>Kod 02 (Geçersiz Adres):</Bold> İstenen adres veya `Adres + Adet` cihazda yok (1-tabanlı/0-tabanlı farkını veya blok okuma boşluğunu kontrol edin).&#x0a;
+                                            • <Bold>Kod 03 (Geçersiz Değer):</Bold> Yazılan değer parametrenin Min-Max aralığı dışında veya cihazda yazma koruması (`CMWt=OFF`) var.&#x0a;
+                                            • <Bold>Kod 04 (Cihaz Hatası):</Bold> Slave cihazda donanım/iç işlem hatası.&#x0a;
+                                            • <Bold>Yanıt Yok (Timeout):</Bold> A+/B- uçları ters, Baud/Parity/Stop biti yanlış veya Slave ID farklı → <Bold>'🔍 Cihaz Bul'</Bold> sekmesiyle otomatik tarayın!
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- KART 4: HAZIR CİHAZ PROFİLLERİ RS-485 BAĞLANTI ÖZET TABLOSU -->
+                    <Border Background="White" BorderBrush="#0284C7" BorderThickness="1.5" CornerRadius="8" Padding="15,12" Margin="0,0,0,6">
+                        <StackPanel>
+                            <TextBlock Text="4. Kütüphanedeki Hazır Cihaz Profilleri — RS-485 Klemens / Pin ve Haberleşme Özeti"
+                                       FontWeight="Bold" Foreground="#0369A1" FontSize="14" Margin="0,0,0,8" TextWrapping="Wrap"/>
+
+                            <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+                                <StackPanel>
+                                    <Grid Background="#1E293B">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="185"/>
+                                            <ColumnDefinition Width="185"/>
+                                            <ColumnDefinition Width="155"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Cihaz Modeli" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="RS-485 A(+) / B(-) Pinleri" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="Varsayılan Haberleşme" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="Önemli Ayar &amp; Adres Notu" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="White"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="185"/><ColumnDefinition Width="155"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Omron E5DC (E5□C)" FontWeight="Bold" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="Klemens 3 = B(+), 4 = A(-)" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="9600, 8E1 (veya 8N2), ID=1" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="PSEL=Mod yapılmalı, yazma için CMWt=ON. 2-Byte Mod: 0x2000..0x3335" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="#F8FAFC"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="185"/><ColumnDefinition Width="155"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Omron EJ1 Modüler" FontWeight="Bold" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="Port B (EDU): B(+), A(-)" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="9600/38400, 8E1/8N2, ID=1" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="2-Byte Mod: CH1..CH4 PV=0x0200..0x0203, SP=0x0240" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="White"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="185"/><ColumnDefinition Width="155"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Autonics TM4 (4 Kanal)" FontWeight="Bold" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="Klemens 11 = A(+), 12 = B(-)" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="9600, 8N2, ID=1" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="CH1 PV=1000 (FC04), CH1 SV=0 (FC03/06)" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="#F8FAFC"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="185"/><ColumnDefinition Width="155"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Fuji Electric PUM/B" FontWeight="Bold" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="Üst Port / Klemens (+) / (-)" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="9600/19200, 8N1/8E1, ID=1" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="CH1 SV=0, CH1 PV=1, PID P=1101 (411 Register)" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="White"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="185"/><ColumnDefinition Width="155"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Puls Loadcell HGX-1050" FontWeight="Bold" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="DB9 Pin 2 = A+, Pin 3 = B-" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="9600..57600, 8N1, ID=1" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="0-40001..B-40012 (Ağırlık HI/LO, Status, Kontrol, Reçete)" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="#F8FAFC"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="185"/><ColumnDefinition Width="155"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="STAUFF LPM-II-plus" FontWeight="Bold" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="8-Pin: 1(Sarı)=A+, 3(Yeşil)=B-" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="Oto-Baud, 8E1/8N1, ID=4 &amp; 204" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="Her zaman ID=204'e de yanıt verir. Reg 0=54237, ISO Kod=56..63" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="White"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="185"/><ColumnDefinition Width="155"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Carel uChiller" FontWeight="Bold" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="BMS RS-485 (+ / - / GND)" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="19200, 8N2, ID=1" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="1-tabanlı doc (308 → 0-tabanlı 307), Float32 CDAB" Padding="8,5"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ========================================================================= -->
+                <!-- ENGLISH RICH CARD PANEL                                                   -->
+                <!-- ========================================================================= -->
+                <StackPanel x:Name="PnlHelpContentEn" Visibility="Collapsed">
+
+                    <!-- CARD 0: SYSTEM OVERVIEW -->
+                    <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="15,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="📘 Modbus Finder-Tester — Industrial Modbus Client, Diagnostics, Simulator &amp; Live Monitor"
+                                       Foreground="#38BDF8" FontSize="14" FontWeight="Bold" Margin="0,0,0,5"/>
+                            <TextBlock Foreground="#E2E8F0" FontSize="12.2" TextWrapping="Wrap" Margin="0,0,0,8">
+                                Modbus Finder-Tester is a comprehensive engineering tool for connecting to Modbus RTU, Modbus ASCII, Modbus TCP, and RTU-over-TCP devices, auto-discovering devices with unknown communication parameters, monitoring/writing live registers with ready-made device profiles (Omron, Autonics, Fuji, Carel, Puls, STAUFF), and inspecting raw Hex frames. Use the built-in TCP simulator in the top bar for offline testing.
+                            </TextBlock>
+                            <WrapPanel>
+                                <Border Background="#0F172A" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                                    <TextBlock Text="Transports: TCP • RTU • ASCII • RTU-over-TCP" Foreground="#38BDF8" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                                <Border Background="#0F172A" BorderBrush="#10B981" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                                    <TextBlock Text="Functions: FC01..FC06, FC15, FC16, FC43/14, SunSpec" Foreground="#34D399" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                                <Border Background="#0F172A" BorderBrush="#A855F7" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                                    <TextBlock Text="4 Endian Modes: ABCD • CDAB • BADC • DCBA" Foreground="#C4B5FD" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                                <Border Background="#0F172A" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                                    <TextBlock Text="Telemetry: Live ScottPlot Trend • CSV • SQLite" Foreground="#FCD34D" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+                                <Border Background="#0F172A" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,0,2">
+                                    <TextBlock Text="📧 asriakdeniz@gmail.com - www.asriakdeniz.com" Foreground="#38BDF8" FontSize="11" FontWeight="Bold"/>
+                                </Border>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- CARD 1: INTERPRETING MODBUS ADDRESSES (MODICON 1-BASED VS 0-BASED VS HEX) -->
+                    <Border Background="#F0FDF4" BorderBrush="#86EFAC" BorderThickness="1.5" CornerRadius="8" Padding="15,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <Button Content="📋 Copy Address Guide to Clipboard"
+                                        Width="245" Height="28" Padding="4,0"
+                                        Background="#0F766E" Foreground="White" FontWeight="SemiBold"
+                                        FontSize="11.5" BorderThickness="0" Cursor="Hand"
+                                        DockPanel.Dock="Right" Click="BtnCopyAddressGuide_Click"/>
+                                <TextBlock Text="1. How to Interpret Modbus Addresses (Modicon 1-Based vs 0-Based Protocol vs Hex)"
+                                           FontWeight="Bold" Foreground="#166534" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            </DockPanel>
+
+                            <TextBlock Foreground="#1E293B" FontSize="12.2" TextWrapping="Wrap" Margin="0,0,0,8">
+                                Device manuals document Modbus addresses in <Bold>3 different conventions</Bold>. On the wire (inside the Modbus PDU frame), addresses are <Bold>always 0-based (0x0000..0xFFFF / 0..65535)</Bold>. Use this table to translate any manual address:
+                            </TextBlock>
+
+                            <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" ClipToBounds="True" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <Grid Background="#1E293B">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="155"/>
+                                            <ColumnDefinition Width="165"/>
+                                            <ColumnDefinition Width="115"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Register Area" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="1-Based (Modicon 5/6-Digit)" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="Function Code" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="0-Based Wire Address Formula &amp; Example" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="White">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="155"/><ColumnDefinition Width="165"/><ColumnDefinition Width="115"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Coil (Output Bit - R/W)" FontWeight="Bold" Foreground="#0F172A" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="00001..09999 (000001..)" FontFamily="Consolas" Foreground="#0369A1" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="FC 01 / 05 / 15" FontFamily="Consolas" FontWeight="SemiBold" Foreground="#059669" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="Address - 1     (e.g. 00001 → 0,  00016 → 15 [0x000F])" Foreground="#334155" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="#F8FAFC">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="155"/><ColumnDefinition Width="165"/><ColumnDefinition Width="115"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Discrete Input (Bit - RO)" FontWeight="Bold" Foreground="#0F172A" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="10001..19999 (100001..)" FontFamily="Consolas" Foreground="#0369A1" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="FC 02" FontFamily="Consolas" FontWeight="SemiBold" Foreground="#0284C7" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="Address - 10001 (e.g. 10001 → 0,  10008 → 7 [0x0007])" Foreground="#334155" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="White">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="155"/><ColumnDefinition Width="165"/><ColumnDefinition Width="115"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Input Register (16-bit RO)" FontWeight="Bold" Foreground="#0F172A" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="30001..39999 (300001..)" FontFamily="Consolas" Foreground="#0369A1" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="FC 04" FontFamily="Consolas" FontWeight="SemiBold" Foreground="#0284C7" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="Address - 30001 (e.g. 30001 → 0,  31001 → 1000 [0x03E8])" Foreground="#334155" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="#F8FAFC">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="155"/><ColumnDefinition Width="165"/><ColumnDefinition Width="115"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Holding Register (16-bit R/W)" FontWeight="Bold" Foreground="#0F172A" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="40001..49999 (400001..)" FontFamily="Consolas" Foreground="#0369A1" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="FC 03 / 06 / 16" FontFamily="Consolas" FontWeight="SemiBold" Foreground="#059669" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="Address - 40001 (e.g. 40001 → 0,  40101 → 100 [0x0064])" Foreground="#334155" Padding="8,5"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <UniformGrid Columns="2">
+                                <Border Background="White" BorderBrush="#86EFAC" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,5,0">
+                                    <StackPanel>
+                                        <TextBlock Text="🔢 Interpreting Hexadecimal (0xXXXX / XXXXh) Addresses" FontWeight="Bold" Foreground="#15803D" FontSize="12.2" Margin="0,0,0,4"/>
+                                        <TextBlock Foreground="#334155" FontSize="11.5" TextWrapping="Wrap">
+                                            • Manufacturers like Omron (`0x2000`, `0x2103`), Autonics (`0x03E8`), and Fuji (`0001H`) specify <Bold>direct 0-based protocol addresses in Hex</Bold> (do NOT subtract 40001!).&#x0a;
+                                            • <Bold>Example 1 (Omron E5DC PV):</Bold> `0x2000` (Hex) = `8192` (0-based Decimal).&#x0a;
+                                            • <Bold>Example 2 (Autonics TM4 CH1 PV):</Bold> `0x03E8` (Hex) = `1000` (0-based) = `31001` (1-based Input Reg).&#x0a;
+                                            • <Bold>Example 3 (Puls HGX-1050):</Bold> Manual lists `0-40001` .. `B-40012` → Left side (`0..B`) is 0-based Hex (`0..11`), right side (`40001..40012`) is 1-based Modicon Holding Register.
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="White" BorderBrush="#86EFAC" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="5,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="⚠️ Diagnosing the '+/- 1 Address Offset' Problem" FontWeight="Bold" Foreground="#B45309" FontSize="12.2" Margin="0,0,0,4"/>
+                                        <TextBlock Foreground="#334155" FontSize="11.5" TextWrapping="Wrap">
+                                            • Some manuals list register numbers starting from <Bold>1</Bold> without the `40001` prefix (e.g. Carel `308` → 0-based `307`), while others start from <Bold>0</Bold>.&#x0a;
+                                            • If a read value belongs to an adjacent parameter or a 32-bit Float decodes as garbage (`NaN` / `1.4e-41`), shift the address by <Bold>-1 or +1</Bold>.&#x0a;
+                                            • <Bold>Tip:</Bold> Toggle <Bold>'1-Based (40001)'</Bold> in the toolbar at any time to switch between `0..65535` and `40001/30001` views.
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+
+                            <TextBlock x:Name="TxtCopyFeedbackEn" Text="" Foreground="#15803D" FontWeight="Bold" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- CARD 2: DATA TYPES, ENDIANNESS (ABCD/CDAB/BADC/DCBA), SCALING & SIGNED INTEGERS -->
+                    <Border Background="#EFF6FF" BorderBrush="#93C5FD" BorderThickness="1.5" CornerRadius="8" Padding="15,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="2. Data Types, 32-Bit Byte/Word Order (Endianness: ABCD / CDAB / BADC / DCBA) &amp; Scaling"
+                                       FontWeight="Bold" Foreground="#1E40AF" FontSize="14" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                            <TextBlock Foreground="#1E293B" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8">
+                                Each standard Modbus register is <Bold>16-bit (2 Bytes = 1 Word)</Bold>. 32-bit values (`Int32`, `UInt32`, `Float32`) span <Bold>2 consecutive registers</Bold> (`Reg[N]` and `Reg[N+1]`), and 64-bit (`Float64`) values span <Bold>4 registers</Bold>:
+                            </TextBlock>
+
+                            <UniformGrid Columns="2">
+                                <Border Background="White" BorderBrush="#93C5FD" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,5,0">
+                                    <StackPanel>
+                                        <TextBlock Text="🔄 32-Bit Byte / Word Ordering (Example: 0x12345678)" FontWeight="Bold" Foreground="#1D4ED8" FontSize="12.2" Margin="0,0,0,4"/>
+                                        <TextBlock Foreground="#334155" FontSize="11.5" TextWrapping="Wrap">
+                                            • <Bold>ABCD (Big-Endian — Standard):</Bold> `Reg[N]=0x1234 (HI)`, `Reg[N+1]=0x5678 (LO)` → `Value = 65536 × Reg[N] + Reg[N+1]` (Omron, STAUFF, Siemens, Autonics).&#x0a;
+                                            • <Bold>CDAB (Word-Swapped):</Bold> `Reg[N]=0x5678 (LO)`, `Reg[N+1]=0x1234 (HI)` → `Value = 65536 × Reg[N+1] + Reg[N]` (Carel uChiller, Schneider, power meters).&#x0a;
+                                            • <Bold>BADC (Byte-Swapped):</Bold> `Reg[N]=0x3412`, `Reg[N+1]=0x7856`.&#x0a;
+                                            • <Bold>DCBA (Little-Endian):</Bold> `Reg[N]=0x7856`, `Reg[N+1]=0x3412`.&#x0a;
+                                            • <Bold>Live Tip:</Bold> Use the <Bold>🔬 Multi-Type Inspector</Bold> on the right panel to decode 4 registers into all endian formats simultaneously!
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="White" BorderBrush="#93C5FD" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="5,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="📐 Signed Integers (Two's Complement) &amp; Scaling" FontWeight="Bold" Foreground="#0369A1" FontSize="12.2" Margin="0,0,0,4"/>
+                                        <TextBlock Foreground="#334155" FontSize="11.5" TextWrapping="Wrap">
+                                            • <Bold>UInt16 (Unsigned):</Bold> `0 .. 65535`.&#x0a;
+                                            • <Bold>Int16 (Signed — Two's Complement):</Bold> `-32768 .. +32767`. If a negative temperature (`-1.0 °C` → raw `-10`) is read as `UInt16`, it appears as `65526 (0xFFF6)`. `-1` is `65535 (0xFFFF)`, and `-32768` is `0x8000` (used by STAUFF for 'No Result').&#x0a;
+                                            • <Bold>Scale &amp; Offset:</Bold> `Scaled Value = (Raw × Scale) + Offset` (e.g. raw `254` × `0.1` = `25.4 °C`). When writing `25.4`, Modbus Finder-Tester automatically reverses the scale and sends `254`.
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- CARD 3: FUNCTION CODES & EXCEPTION CODES -->
+                    <Border Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1.5" CornerRadius="8" Padding="15,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="3. Modbus Function Codes (FC) &amp; Exception Codes"
+                                       FontWeight="Bold" Foreground="#92400E" FontSize="14" Margin="0,0,0,8" TextWrapping="Wrap"/>
+
+                            <UniformGrid Columns="2">
+                                <Border Background="White" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,5,0">
+                                    <StackPanel>
+                                        <TextBlock Text="📡 Standard Function Codes" FontWeight="Bold" Foreground="#B45309" FontSize="12.2" Margin="0,0,0,4"/>
+                                        <TextBlock Foreground="#334155" FontSize="11.5" TextWrapping="Wrap">
+                                            • <Bold>FC 01 (0x01):</Bold> Read Coils&#x0a;
+                                            • <Bold>FC 02 (0x02):</Bold> Read Discrete Inputs&#x0a;
+                                            • <Bold>FC 03 (0x03):</Bold> Read Holding Registers (16-bit R/W)&#x0a;
+                                            • <Bold>FC 04 (0x04):</Bold> Read Input Registers (16-bit RO)&#x0a;
+                                            • <Bold>FC 05 (0x05):</Bold> Write Single Coil (`0xFF00` / `0x0000`)&#x0a;
+                                            • <Bold>FC 06 (0x06):</Bold> Write Single Holding Register&#x0a;
+                                            • <Bold>FC 15 (0x0F):</Bold> Write Multiple Coils&#x0a;
+                                            • <Bold>FC 16 (0x10):</Bold> Write Multiple Holding Registers&#x0a;
+                                            • <Bold>FC 43/14 (0x2B/0x0E):</Bold> Read Device Identification (MEI)
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="White" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="5,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="🚨 Exception Codes &amp; Troubleshooting" FontWeight="Bold" Foreground="#DC2626" FontSize="12.2" Margin="0,0,0,4"/>
+                                        <TextBlock Foreground="#334155" FontSize="11.5" TextWrapping="Wrap">
+                                            • <Bold>Code 01 (Illegal Function):</Bold> Function code not supported (e.g. writing to a read-only register or device requires `FC 16` instead of `FC 06`).&#x0a;
+                                            • <Bold>Code 02 (Illegal Data Address):</Bold> Starting address or `Address + Count` does not exist on the slave.&#x0a;
+                                            • <Bold>Code 03 (Illegal Data Value):</Bold> Value out of range or write protection enabled (`CMWt=OFF` on Omron).&#x0a;
+                                            • <Bold>Code 04 (Slave Device Failure):</Bold> Internal hardware error.&#x0a;
+                                            • <Bold>Timeout (No Response):</Bold> Swapped A+/B- lines, wrong Baud/Parity, or wrong Slave ID → run <Bold>'🔍 Find Device'</Bold>!
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- CARD 4: BUILT-IN PROFILES RS-485 WIRING SUMMARY -->
+                    <Border Background="White" BorderBrush="#0284C7" BorderThickness="1.5" CornerRadius="8" Padding="15,12" Margin="0,0,0,6">
+                        <StackPanel>
+                            <TextBlock Text="4. Built-In Device Profiles — RS-485 Pinout &amp; Default Communication Summary"
+                                       FontWeight="Bold" Foreground="#0369A1" FontSize="14" Margin="0,0,0,8" TextWrapping="Wrap"/>
+
+                            <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+                                <StackPanel>
+                                    <Grid Background="#1E293B">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="185"/>
+                                            <ColumnDefinition Width="185"/>
+                                            <ColumnDefinition Width="155"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Device Model" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="RS-485 A(+) / B(-) Pins" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="Default Framing" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="Key Setup &amp; Addressing Notes" Foreground="#38BDF8" FontWeight="Bold" FontSize="11.5" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="White"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="185"/><ColumnDefinition Width="155"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Omron E5DC (E5□C)" FontWeight="Bold" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="Term 3 = B(+), 4 = A(-)" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="9600, 8E1 (or 8N2), ID=1" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="Set PSEL=Mod, CMWt=ON for writes. 2-Byte Mode: 0x2000..0x3335" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="#F8FAFC"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="185"/><ColumnDefinition Width="155"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Omron EJ1 Modular" FontWeight="Bold" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="Port B (EDU): B(+), A(-)" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="9600/38400, 8E1/8N2, ID=1" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="2-Byte Mode: CH1..CH4 PV=0x0200..0x0203, SP=0x0240" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="White"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="185"/><ColumnDefinition Width="155"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Autonics TM4 (4-Ch)" FontWeight="Bold" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="Term 11 = A(+), 12 = B(-)" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="9600, 8N2, ID=1" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="CH1 PV=1000 (FC04), CH1 SV=0 (FC03/06)" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="#F8FAFC"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="185"/><ColumnDefinition Width="155"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Fuji Electric PUM/B" FontWeight="Bold" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="Upper Bus / Term (+) / (-)" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="9600/19200, 8N1/8E1, ID=1" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="CH1 SV=0, CH1 PV=1, PID P=1101 (411 Registers)" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="White"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="185"/><ColumnDefinition Width="155"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Puls Loadcell HGX-1050" FontWeight="Bold" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="DB9 Pin 2 = A+, Pin 3 = B-" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="9600..57600, 8N1, ID=1" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="0-40001..B-40012 (Weight HI/LO, Status, Control, Recipe)" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="#F8FAFC"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="185"/><ColumnDefinition Width="155"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="STAUFF LPM-II-plus" FontWeight="Bold" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="8-Pin: 1(Yel)=A+, 3(Grn)=B-" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="Auto-Baud, 8E1/8N1, ID=4 &amp; 204" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="Always responds to ID=204. Reg 0=54237, ISO Code=56..63" Padding="8,5"/>
+                                    </Grid>
+                                    <Grid Background="White"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="185"/><ColumnDefinition Width="155"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Carel uChiller" FontWeight="Bold" Padding="8,5"/>
+                                        <TextBlock Grid.Column="1" Text="BMS RS-485 (+ / - / GND)" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="2" Text="19200, 8N2, ID=1" FontFamily="Consolas" Padding="8,5"/>
+                                        <TextBlock Grid.Column="3" Text="1-based doc (308 → 0-based 307), Float32 CDAB" Padding="8,5"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ==================== BOTTOM FOOTER ==================== -->
+        <Border Grid.Row="2" Background="#0F172A" Padding="18,10">
+            <DockPanel>
+                <Button x:Name="BtnClose" Content="Kapat" Width="105" Height="30"
+                        Background="#0284C7" Foreground="White" FontWeight="SemiBold" BorderThickness="0" Cursor="Hand"
+                        DockPanel.Dock="Right" Click="BtnClose_Click"/>
+                <TextBlock x:Name="TxtFooterInfo"
+                           Text="Modbus Finder-Tester • asriakdeniz@gmail.com - www.asriakdeniz.com • Endüstriyel Modbus İstemci &amp; Tanılama Merkezi"
+                           Foreground="#94A3B8" FontSize="11.5" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>
