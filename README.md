@@ -15,6 +15,19 @@
 
 ---
 
+## 📸 Ekran Görüntüleri ve Tanıtım Videosu / Screenshots & Demo Video
+
+### 🎬 Uygulama Tanıtım Videosu / Application Demo Video (`.MP4`)
+- 🎥 **[▶️ ModbusRs232FinderTester.mp4 — Tanıtım Videosunu İzle / İndir (Watch / Download Demo Video)](https://raw.githubusercontent.com/Dev-Asri/Modbus-Finder-Tester/main/ModbusRs232FinderTester.mp4)**
+
+### 1️⃣ ⚡ RS-485 / Modbus & TCP Çalışma Alanı (`Rs485_ekran_goruntusu.jpg`)
+![RS-485 / Modbus Workspace Screenshot](https://raw.githubusercontent.com/Dev-Asri/Modbus-Finder-Tester/main/Rs485_ekran_goruntusu.jpg)
+
+### 2️⃣ 🖥️ RS-232 / Seri Test Çalışma Alanı (`Rs232_ekran_goruntusu.jpg`)
+![RS-232 / Serial Test Workspace Screenshot](https://raw.githubusercontent.com/Dev-Asri/Modbus-Finder-Tester/main/Rs232_ekran_goruntusu.jpg)
+
+---
+
 ## 🌍 İçindekiler / Table of Contents
 1. [🇹🇷 Türkçe — Genel Bakış ve Tüm Özellikler](#-türkçe--genel-bakış-ve-tüm-özellikler)
    - [İzole Çift Çalışma Alanı: RS-485/Modbus (Mavi) vs RS-232/Seri Test (Turuncu)](#-izole-çift-çalışma-alanı-rs-485modbus-mavi-vs-rs-232seri-test-turuncu)
