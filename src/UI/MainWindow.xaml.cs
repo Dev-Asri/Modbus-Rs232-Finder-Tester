@@ -59,7 +59,8 @@ public partial class MainWindow : Window
     {
         if (e.PropertyName is nameof(MainViewModel.IsSimulatorRunning) or
             nameof(MainViewModel.IsPolling) or
-            nameof(MainViewModel.IsLogging))
+            nameof(MainViewModel.IsLogging) or
+            nameof(MainViewModel.IsRs232Workspace))
         {
             UpdateDynamicActionButtons();
         }
@@ -68,6 +69,70 @@ public partial class MainWindow : Window
     private void UpdateDynamicActionButtons()
     {
         bool isEn = string.Equals(_currentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+        bool isRs232 = _viewModel.IsRs232Workspace;
+
+        if (BtnModeModbus != null && BtnModeRs232 != null)
+        {
+            if (!isRs232)
+            {
+                // RS-485 / MODBUS ACTIVE (Bright Electric Blue + Glowing Cyan Border)
+                BtnModeModbus.Content = "🟢 ⚡ RS-485 / MODBUS";
+                BtnModeModbus.Background = new SolidColorBrush(Color.FromRgb(0x02, 0x84, 0xC7));
+                BtnModeModbus.Foreground = Brushes.White;
+                BtnModeModbus.BorderBrush = new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8));
+                BtnModeModbus.BorderThickness = new Thickness(2);
+                BtnModeModbus.Opacity = 1.0;
+
+                // RS-232 INACTIVE (Dimmed Dark Slate)
+                BtnModeRs232.Content = isEn ? "⚪ 🖥️ RS-232 / SERIAL" : "⚪ 🖥️ RS-232 / SERİ TEST";
+                BtnModeRs232.Background = new SolidColorBrush(Color.FromRgb(0x1E, 0x29, 0x3B));
+                BtnModeRs232.Foreground = new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8));
+                BtnModeRs232.BorderBrush = new SolidColorBrush(Color.FromRgb(0x33, 0x41, 0x55));
+                BtnModeRs232.BorderThickness = new Thickness(1);
+                BtnModeRs232.Opacity = 0.65;
+            }
+            else
+            {
+                // RS-232 / SERIAL ACTIVE (Vibrant Orange + Glowing Amber Border)
+                BtnModeRs232.Content = isEn ? "🟢 🖥️ RS-232 / SERIAL" : "🟢 🖥️ RS-232 / SERİ TEST";
+                BtnModeRs232.Background = new SolidColorBrush(Color.FromRgb(0xEA, 0x58, 0x0C));
+                BtnModeRs232.Foreground = Brushes.White;
+                BtnModeRs232.BorderBrush = new SolidColorBrush(Color.FromRgb(0xFD, 0xBA, 0x74));
+                BtnModeRs232.BorderThickness = new Thickness(2);
+                BtnModeRs232.Opacity = 1.0;
+
+                // RS-485 INACTIVE (Dimmed Dark Slate)
+                BtnModeModbus.Content = "⚪ ⚡ RS-485 / MODBUS";
+                BtnModeModbus.Background = new SolidColorBrush(Color.FromRgb(0x1E, 0x29, 0x3B));
+                BtnModeModbus.Foreground = new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8));
+                BtnModeModbus.BorderBrush = new SolidColorBrush(Color.FromRgb(0x33, 0x41, 0x55));
+                BtnModeModbus.BorderThickness = new Thickness(1);
+                BtnModeModbus.Opacity = 0.65;
+            }
+        }
+
+        if (TopHeaderBorder != null)
+        {
+            TopHeaderBorder.BorderBrush = new SolidColorBrush(isRs232
+                ? Color.FromRgb(0xEA, 0x58, 0x0C)
+                : Color.FromRgb(0x02, 0x84, 0xC7));
+        }
+
+        // Also tint active Tab headers (Orange for RS-232, Blue for RS-485) so the mode difference is unmistakable
+        if (isRs232)
+        {
+            Resources["TabActiveBg"] = new SolidColorBrush(Color.FromRgb(0xEA, 0x58, 0x0C));
+            Resources["TabActiveBorder"] = new SolidColorBrush(Color.FromRgb(0xFB, 0x92, 0x3C));
+        }
+        else
+        {
+            Resources["TabActiveBg"] = _isDarkTheme
+                ? new SolidColorBrush(Color.FromRgb(0x1E, 0x3A, 0x8A))
+                : new SolidColorBrush(Color.FromRgb(0x02, 0x84, 0xC7));
+            Resources["TabActiveBorder"] = _isDarkTheme
+                ? new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8))
+                : new SolidColorBrush(Color.FromRgb(0x03, 0x69, 0xA1));
+        }
 
         if (BtnTopSimToggle != null)
         {
@@ -238,6 +303,22 @@ public partial class MainWindow : Window
             await _viewModel.ExportSnifferAsync(dialog.FileName);
     }
 
+    private async void ExportRs232_Click(object sender, RoutedEventArgs e)
+    {
+        bool isEn = string.Equals(_currentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+        var dialog = new SaveFileDialog
+        {
+            Title = isEn ? "Export RS-232 Terminal Log" : "RS-232 Terminal Kayıtlarını Dışa Aktar",
+            Filter = isEn
+                ? "CSV File (*.csv)|*.csv|Text File (*.txt)|*.txt"
+                : "CSV Dosyası (*.csv)|*.csv|Metin Dosyası (*.txt)|*.txt",
+            FileName = $"rs232_terminal_{DateTime.Now:yyyyMMdd_HHmmss}.csv"
+        };
+
+        if (dialog.ShowDialog(this) == true)
+            await _viewModel.ExportRs232FramesAsync(dialog.FileName);
+    }
+
     // ==================== THEME (LIGHT/DARK), LANGUAGE (TR/EN), TOPMOST, HELP (GCODE2PLC STYLE) ====================
     private void LoadSavedPreferences()
     {
@@ -362,6 +443,7 @@ public partial class MainWindow : Window
         }
 
         UpdateThemeButtonHighlights();
+        UpdateDynamicActionButtons();
         if (_helpWindow is { IsVisible: true })
             _helpWindow.ApplyTheme(isDark);
     }
@@ -486,18 +568,67 @@ public partial class MainWindow : Window
         _viewModel.SetLanguage(_currentLanguage);
 
         Title = isEn
-            ? "Modbus Finder-Tester — Industrial Modbus Client, Diagnostics & Live Monitor | asriakdeniz@gmail.com - www.asriakdeniz.com"
-            : "Modbus Finder-Tester — Endüstriyel Modbus İstemci, Tanılama ve Canlı İzleme | asriakdeniz@gmail.com - www.asriakdeniz.com";
+            ? "Modbus RS232 Finder & Tester — Industrial Modbus & RS-232 Client, Diagnostics & Live Monitor | asriakdeniz@gmail.com - www.asriakdeniz.com"
+            : "Modbus RS232 Finder & Tester — Endüstriyel Modbus & RS-232 İstemci, Tanılama ve Canlı İzleme | asriakdeniz@gmail.com - www.asriakdeniz.com";
 
         // Top Bar
         if (BtnTopConnect != null) BtnTopConnect.Content = isEn ? "▶ Connect" : "▶ Bağlan";
         if (BtnTopDisconnect != null) BtnTopDisconnect.Content = isEn ? "⏹ Disconnect" : "⏹ Kes";
         if (BtnTopFindDevice != null) BtnTopFindDevice.Content = isEn ? "🔍 Find Device" : "🔍 Cihaz Bul";
+        if (BtnTopRs232Open != null) BtnTopRs232Open.Content = isEn ? "▶ Open Port" : "▶ Portu Aç";
+        if (BtnTopRs232Close != null) BtnTopRs232Close.Content = isEn ? "⏹ Close" : "⏹ Kapat";
+        if (BtnTopRs232AutoBaud != null) BtnTopRs232AutoBaud.Content = isEn ? "🔍 Auto-Baud" : "🔍 Oto-Baud Bul";
+        if (BtnTopRs232Loopback != null) BtnTopRs232Loopback.Content = "🔄 Loopback Test";
         if (LblTopSim != null) LblTopSim.Text = "Sim:";
         if (BtnTopSimConnect != null) BtnTopSimConnect.Content = isEn ? "Connect" : "Bağlan";
         if (BtnTopLang != null) BtnTopLang.Content = isEn ? "EN" : "TR";
         if (BtnBannerAccept != null) BtnBannerAccept.Content = isEn ? "Load Profile" : "Profili Yükle";
         if (BtnBannerDismiss != null) BtnBannerDismiss.Content = isEn ? "Dismiss" : "Kapat";
+
+        // RS-232 Workspace Tabs & Controls
+        if (TabRs232Connection != null) TabRs232Connection.Header = isEn ? "🔌 RS-232 Connection & Pins" : "🔌 RS-232 Bağlantı & Pin Kontrol";
+        if (TabRs232Terminal != null) TabRs232Terminal.Header = isEn ? "🖥️ RS-232 Free Terminal & Live Data" : "🖥️ RS-232 Serbest Terminal & Canlı Veri";
+        if (TabRs232AutoBaud != null) TabRs232AutoBaud.Header = isEn ? "🔍 RS-232 Auto-Baud Finder" : "🔍 RS-232 Otomatik Baud Bulucu";
+        if (LblRs232ConnTitle != null) LblRs232ConnTitle.Text = isEn ? "🔌 RS-232 Port & Hardware Pin Settings" : "🔌 RS-232 Port ve Donanım Pin Ayarları";
+        if (LblRs232Com != null) LblRs232Com.Text = isEn ? "Serial Port (COM):" : "Seri Port (COM):";
+        if (LblRs232Baud != null) LblRs232Baud.Text = isEn ? "Baud Rate:" : "Baud Hızı:";
+        if (LblRs232DataBits != null) LblRs232DataBits.Text = isEn ? "Data Bits (8 / 7):" : "Data Bit (8 / 7):";
+        if (LblRs232Parity != null) LblRs232Parity.Text = isEn ? "Parity:" : "Eşlik (Parity):";
+        if (LblRs232StopBits != null) LblRs232StopBits.Text = isEn ? "Stop Bits:" : "Stop Biti:";
+        if (LblRs232Handshake != null) LblRs232Handshake.Text = isEn ? "Flow Control:" : "Akış Kontrolü:";
+        if (LblRs232LineEnd != null) LblRs232LineEnd.Text = isEn ? "Line Ending:" : "Satır Sonu (CR/LF):";
+        if (LblRs232Checksum != null) LblRs232Checksum.Text = isEn ? "Auto Checksum:" : "Otomatik Checksum:";
+        if (LblRs232PinCtrlTitle != null) LblRs232PinCtrlTitle.Text = isEn ? "⚡ Hardware Output Pins (DTR & RTS Power / Handshake)" : "⚡ Donanım Çıkış Pinleri (DTR & RTS Besleme / El Sıkışma)";
+        if (BtnRs232Open != null) BtnRs232Open.Content = isEn ? "▶ Open RS-232 Port (Start Listening)" : "▶ RS-232 Portunu Aç (Dinlemeye Başla)";
+        if (BtnRs232Close != null) BtnRs232Close.Content = isEn ? "⏹ Close RS-232 Port" : "⏹ RS-232 Portunu Kapat";
+        if (BtnRs232GoAutoBaud != null) BtnRs232GoAutoBaud.Content = isEn ? "🔍 Go to RS-232 Auto-Baud Finder Tab" : "🔍 RS-232 Otomatik Baud Bulma Sekmesine Geç";
+        if (LblRs232LivePinsTitle != null) LblRs232LivePinsTitle.Text = isEn ? "💡 Live RS-232 Line / Pin Status Indicators (DB9)" : "💡 Canlı RS-232 Hat / Pin Durum Göstergeleri (DB9)";
+        if (LblRs232LoopbackTitle != null) LblRs232LoopbackTitle.Text = isEn ? "🔄 RS-232 Cable & USB-Serial Converter Loopback Tester" : "🔄 RS-232 Kablo ve USB-Seri Dönüştürücü Sağlamlık Testi (Loopback)";
+        if (LblRs232LoopbackDesc != null) LblRs232LoopbackDesc.Text = isEn
+            ? "To verify your USB-RS232 adapter or DB9 cable, short DB9 Pin 2 (RXD) and Pin 3 (TXD) together and click the button below:"
+            : "USB-RS232 dönüştürücünüzün veya DB9 uzatma kablonuzun sağlam olup olmadığını test etmek için DB9 ucunda Pin 2 (RXD) ile Pin 3 (TXD) pinlerini bir tel veya cımbızla kısa devre edin ve aşağıdaki butona tıklayın:";
+        if (BtnRs232RunLoopback != null) BtnRs232RunLoopback.Content = isEn ? "🔄 Run Loopback Hardware Test (Pin 2 RX ↔ Pin 3 TX)" : "🔄 Loopback Donanım Testini Çalıştır (Pin 2 RX ↔ Pin 3 TX)";
+        if (LblRs232PinoutTitle != null) LblRs232PinoutTitle.Text = isEn ? "📌 RS-232 DB9 Pinout & Straight vs Null-Modem Cable Guide" : "📌 RS-232 DB9 Pin Dizilimi ve Düz vs Çapraz (Null-Modem) Kablo Rehberi";
+        if (LblRs232CmdInput != null) LblRs232CmdInput.Text = isEn ? "Command / Data:" : "Komut / Veri:";
+        if (ChkRs232HexMode != null) ChkRs232HexMode.Content = isEn ? "HEX Mode (e.g. 02 30 31 03)" : "HEX Modu (Örn: 02 30 31 03)";
+        if (BtnRs232Send != null) BtnRs232Send.Content = isEn ? "📤 Send" : "📤 Gönder";
+        if (ChkRs232AutoSend != null) ChkRs232AutoSend.Content = isEn ? "Auto-Send (ms):" : "Periyodik Gönder (ms):";
+        if (BtnRs232StartMonitor != null) BtnRs232StartMonitor.Content = isEn ? "▶ Start" : "▶ Başlat";
+        if (BtnRs232StopMonitor != null) BtnRs232StopMonitor.Content = isEn ? "⏹ Stop" : "⏹ Durdur";
+        if (BtnRs232Clear != null) BtnRs232Clear.Content = isEn ? "🗑 Clear" : "🗑 Temizle";
+        if (LblRs232Presets != null) LblRs232Presets.Text = isEn ? "Quick Commands:" : "Hızlı Komutlar:";
+        if (LblRs232LiveValueTitle != null) LblRs232LiveValueTitle.Text = isEn ? "⚖️ Live Extracted Numeric Value (Scale / Sensor)" : "⚖️ Canlı Ayıklanan Sayısal Değer (Terazi / Sensör)";
+        if (LblRs232ExtractedCaption != null) LblRs232ExtractedCaption.Text = isEn ? "EXTRACTED MEASUREMENT:" : "AYIKLANAN ÖLÇÜM DEĞERİ:";
+        if (LblRs232LastLineCaption != null) LblRs232LastLineCaption.Text = isEn ? "Latest Incoming Raw ASCII Line:" : "Son Gelen Ham ASCII Satırı:";
+        if (ChkRs232PlotToTrend != null) ChkRs232PlotToTrend.Content = isEn ? "📈 Forward extracted numeric values to Live Trend Chart" : "📈 Ayıklanan sayısal değerleri Trend Grafiğine aktar";
+        if (LblRs232AutoBaudTitle != null) LblRs232AutoBaudTitle.Text = isEn ? "⚙️ RS-232 Auto-Baud Scan Settings" : "⚙️ RS-232 Otomatik Baud Arama Ayarları";
+        if (LblRs232ScanMode != null) LblRs232ScanMode.Text = isEn ? "Scan Method:" : "Arama Yöntemi:";
+        if (LblRs232ProbeCmd != null) LblRs232ProbeCmd.Text = isEn ? "Probe Command:" : "Sorgu Komutu:";
+        if (LblRs232ListenWin != null) LblRs232ListenWin.Text = isEn ? "Listen Window:" : "Dinleme Süresi:";
+        if (ChkRs232StopFirst != null) ChkRs232StopFirst.Content = isEn ? "Stop on first high-confidence (80%+) match" : "İlk yüksek uyumlu (%80+) eşleşmede dur";
+        if (BtnStartRs232AutoBaud != null) BtnStartRs232AutoBaud.Content = isEn ? "▶ Start RS-232 Baud Scan" : "▶ RS-232 Baud Taramasını Başlat";
+        if (BtnCancelRs232AutoBaud != null) BtnCancelRs232AutoBaud.Content = isEn ? "⏹ Stop Scan" : "⏹ Taramayı Durdur";
+        if (LblRs232FoundTitle != null) LblRs232FoundTitle.Text = isEn ? "📡 Detected RS-232 Baud & Framing Candidates" : "📡 Algılanan RS-232 Baud ve Çerçeve Sonuçları";
 
         // Main Workspace Tabs
         if (TabConnection != null) TabConnection.Header = isEn ? "🔌 Connection" : "🔌 Bağlantı";
@@ -658,7 +789,9 @@ public partial class MainWindow : Window
         if (BtnHeaderHelp != null) BtnHeaderHelp.Content = isEn ? "? Help Guide" : "? Yardım";
         if (LblLanguage != null) LblLanguage.Text = isEn ? "Interface Language:" : "Arayüz Dili:";
         if (BtnOpenRichHelp != null) BtnOpenRichHelp.Content = isEn ? "📖 Open Detailed Help Window (TR / EN)" : "📖 Detaylı Yardım Penceresini Aç (TR / EN)";
-        if (LblHelpGuideTitle != null) LblHelpGuideTitle.Text = isEn ? "📘 Modbus Finder-Tester — Quick Guide & Modbus Address Interpretation Manual" : "📘 Modbus Finder-Tester — Hızlı Yardım & Modbus Adreslerini Yorumlama Kılavuzu";
+        if (LblHelpGuideTitle != null) LblHelpGuideTitle.Text = isEn
+            ? "📘 Modbus RS232 Finder & Tester — Quick Guide, Modbus & RS-232 Reference Manual"
+            : "📘 Modbus RS232 Finder & Tester — Hızlı Yardım, Modbus & RS-232 Kılavuzu";
 
         if (TxtHelpGuideBody != null)
         {
@@ -669,44 +802,42 @@ public partial class MainWindow : Window
                   "   • Discrete Inputs (RO Bits)    : Modicon 10001..19999 -> FC 02           -> Wire Address = Address - 10001 (e.g. 10001 -> 0)\n" +
                   "   • Input Registers (16-Bit RO)  : Modicon 30001..39999 -> FC 04           -> Wire Address = Address - 30001 (e.g. 30001 -> 0, 31001 -> 1000)\n" +
                   "   • Holding Registers (16-Bit)   : Modicon 40001..49999 -> FC 03 / 06 / 16 -> Wire Address = Address - 40001 (e.g. 40001 -> 0, 40101 -> 100)\n" +
-                  "   • Hexadecimal Addresses (0xXXXX): Hex addresses in manuals (e.g. Omron 0x2000, Autonics 0x03E8) are already 0-based (do NOT subtract 40001!).\n" +
-                  "   • +/- 1 Offset Issue           : Some manuals count registers starting from 1 without 40001 prefix (e.g. Carel 308 -> 0-based 307). Toggle '1-Based (40001)' in the toolbar at any time.\n\n" +
+                  "   • Hexadecimal Addresses (0xXXXX): Hex addresses in manuals (e.g. Omron 0x2000, Autonics 0x03E8) are already 0-based (do NOT subtract 40001!).\n\n" +
                   "2. 32-BIT BYTE / WORD ORDER (ENDIANNESS ACROSS 2 REGISTERS: Reg[N] & Reg[N+1]):\n" +
                   "   • ABCD (Big-Endian / Standard) : Reg[N] = High Word (HI), Reg[N+1] = Low Word (LO) -> 65536 * Reg[N] + Reg[N+1] (Omron, STAUFF, Siemens, Autonics)\n" +
                   "   • CDAB (Word-Swapped)          : Reg[N] = Low Word (LO), Reg[N+1] = High Word (HI) -> 65536 * Reg[N+1] + Reg[N] (Carel uChiller, Schneider)\n" +
-                  "   • BADC (Byte-Swapped)          : High & low bytes swapped inside each 16-bit word\n" +
-                  "   • DCBA (Little-Endian)         : Fully reversed byte order\n" +
-                  "   • Signed Int16 (Two's Comp.)   : -32768..+32767 (-1 appears as 65535 / 0xFFFF if read as UInt16; -32768 / 0x8000 is 'No Result' in STAUFF).\n" +
-                  "   • Scale & Offset               : Scaled Value = (Raw * Scale) + Offset (e.g. raw 254 * 0.1 = 25.4 °C).\n\n" +
-                  "3. COMMON MODBUS EXCEPTION CODES & TROUBLESHOOTING:\n" +
-                  "   • 01 Illegal Function : Unsupported FC (e.g. writing to RO register or device requires FC 16 instead of FC 06).\n" +
-                  "   • 02 Illegal Address  : Address or Address+Count does not exist on slave.\n" +
-                  "   • 03 Illegal Value    : Value out of range or write protection active (CMWt=OFF on Omron).\n" +
-                  "   • Timeout             : Check RS-485 A(+)/B(-) polarity, Baud/Parity/Stop bits, or run '🔍 Auto Device Finder'.\n\n" +
-                  "4. CONTACT & DEVELOPER:\n" +
-                  "   • asriakdeniz@gmail.com - www.asriakdeniz.com"
+                  "   • BADC / DCBA                  : Byte-swapped / Little-Endian modes (decode all 13 formats simultaneously in '🔬 Multi-Type Live Inspector').\n\n" +
+                  "3. RS-232 / SERIAL TEST WORKSPACE (TOP-LEFT '🖥️ RS-232 / SERIAL' ORANGE MODE):\n" +
+                  "   • Isolated Dual Workspace      : Switch between '🟢 ⚡ RS-485 / MODBUS' (Blue) and '🟢 🖥️ RS-232 / SERIAL' (Orange) in the top bar without mixing connections.\n" +
+                  "   • DB9 Pinout & Null-Modem      : Pin 2=RXD (In), Pin 3=TXD (Out), Pin 5=GND, Pin 4=DTR (+12V Out), Pin 7=RTS (+12V Out), Pin 6=DSR (In), Pin 8=CTS (In), Pin 1=CD (In). For PC <-> Scale/PLC (DTE-to-DTE), use a Null-Modem cable (cross Pin 2 <-> Pin 3, straight Pin 5 <-> Pin 5).\n" +
+                  "   • Hardware Pin Control & LEDs  : Toggle DTR/RTS (+12V) live for port-powered converters; monitor CTS, DSR, CD input pins via real-time LEDs.\n" +
+                  "   • Loopback Hardware Tester     : Short DB9 Pin 2 (RXD) & Pin 3 (TXD) together and run '🔄 Loopback Test' to verify USB-RS232 converters and cables.\n" +
+                  "   • Free Terminal & Value Extract: Start ('▶ Start' Green) / Stop ('⏹ Stop' Red) live streaming, send ASCII or HEX commands with CR/LF/STX-ETX and auto checksums (CRC-16, LRC, XOR BCC, Sum8), and auto-extract numeric measurements (e.g. '24.50 kg') directly to the Trend Chart.\n" +
+                  "   • RS-232 Auto-Baud Finder      : Select 'All (Try Passive Listening First, Then Active Query)' to automatically detect Baud rate, Data bits (8/7), Parity, and Stop bits.\n\n" +
+                  "4. COMMON MODBUS EXCEPTION CODES & CONTACT:\n" +
+                  "   • 01 Illegal Function | 02 Illegal Address | 03 Illegal Value | Timeout (use '🔍 Auto Device Finder')\n" +
+                  "   • Developer & Contact : asriakdeniz@gmail.com - www.asriakdeniz.com"
                 : "1. MODBUS ADRESLERİNİ YORUMLAMA (MODICON 1-TABANLI vs 0-TABANLI PROTOKOL vs HEX):\n" +
                   "   • Kablo üzerinde (Modbus PDU paketinde) gönderilen adres HER ZAMAN 0-tabanlıdır (0x0000..0xFFFF / 0..65535).\n" +
                   "   • Coils (Çıkış Bitleri, R/W)   : Modicon 00001..09999 -> FC 01 / 05 / 15 -> Protokol Adresi = Adres - 1     (Örn: 00001 -> 0)\n" +
                   "   • Discrete Inputs (Giriş, RO)  : Modicon 10001..19999 -> FC 02           -> Protokol Adresi = Adres - 10001 (Örn: 10001 -> 0)\n" +
                   "   • Input Registers (16-Bit RO)  : Modicon 30001..39999 -> FC 04           -> Protokol Adresi = Adres - 30001 (Örn: 30001 -> 0, 31001 -> 1000)\n" +
                   "   • Holding Registers (16-Bit)   : Modicon 40001..49999 -> FC 03 / 06 / 16 -> Protokol Adresi = Adres - 40001 (Örn: 40001 -> 0, 40101 -> 100)\n" +
-                  "   • Hexadecimal Adresler (0xXXXX): Kılavuzda Hex verilen adresler (örn. Omron 0x2000, Autonics 0x03E8) doğrudan 0-tabanlıdır (40001 çıkarılmaz!).\n" +
-                  "   • +/- 1 Adres Kayma Sorunu     : Bazı kılavuzlar 40001 yazmadan 1'den başlayarak numaralandırır (örn. Carel 308 -> 0-tabanlı 307). Araç çubuğundaki '1-Tabanlı (40001)' kutusuyla görünümü anında değiştirebilirsiniz.\n\n" +
+                  "   • Hexadecimal Adresler (0xXXXX): Kılavuzda Hex verilen adresler (örn. Omron 0x2000, Autonics 0x03E8) doğrudan 0-tabanlıdır (40001 çıkarılmaz!).\n\n" +
                   "2. 32-BİT BAYT / KELİME SIRALAMASI (ENDIANNESS — 2 REGISTER: Reg[N] ve Reg[N+1]):\n" +
                   "   • ABCD (Big-Endian / Standart) : Reg[N] = Üst Kelime (HI), Reg[N+1] = Alt Kelime (LO) -> 65536 * Reg[N] + Reg[N+1] (Omron, STAUFF, Siemens, Autonics)\n" +
                   "   • CDAB (Word-Swapped)          : Reg[N] = Alt Kelime (LO), Reg[N+1] = Üst Kelime (HI) -> 65536 * Reg[N+1] + Reg[N] (Carel uChiller, Schneider)\n" +
-                  "   • BADC (Byte-Swapped)          : Her 16-bit kelimenin içindeki üst ve alt baytlar yer değiştirir\n" +
-                  "   • DCBA (Little-Endian)         : Tam ters bayt sırası\n" +
-                  "   • İşaretli Int16 (Two's Comp.) : -32768..+32767 (-1 değeri UInt16 okunursa 65535 / 0xFFFF görünür; -32768 / 0x8000 STAUFF'ta 'Sonuç Yok' demektir).\n" +
-                  "   • Ölçek (Scale) & Ofset        : Ölçekli Değer = (Ham * Scale) + Offset (Örn. ham 254 * 0.1 = 25.4 °C).\n\n" +
-                  "3. MODBUS İSTİSNA (EXCEPTION) HATA KODLARI VE ÇÖZÜMLERİ:\n" +
-                  "   • 01 Geçersiz Fonksiyon : Cihaz bu FC'yi desteklemiyor (RO kayda yazma veya FC 06 yerine FC 16 gereksinimi).\n" +
-                  "   • 02 Geçersiz Adres     : İstenen adres veya Adres+Adet cihazda mevcut değil.\n" +
-                  "   • 03 Geçersiz Değer     : Değer Min-Max aralığı dışında veya cihazda yazma koruması açık (Omron CMWt=OFF).\n" +
-                  "   • Yanıt Yok (Timeout)   : RS-485 A(+)/B(-) uçlarını, Baud/Parity/Stop bitini kontrol edin veya '🔍 Cihaz Bul' ile otomatik tarayın.\n\n" +
-                  "4. İLETİŞİM & GELİŞTİRİCİ:\n" +
-                  "   • asriakdeniz@gmail.com - www.asriakdeniz.com";
+                  "   • BADC / DCBA                  : Bayt/kelime ters sıralamalar (Sağ paneldeki '🔬 Çoklu Veri Tipi Çözümleyici' 13 formatı aynı anda çözer).\n\n" +
+                  "3. RS-232 / SERİ TEST MODU (SOL ÜSTTEKİ TURUNCU '🖥️ RS-232 / SERİ TEST' ÇALIŞMA ALANI):\n" +
+                  "   • İzole Çift Çalışma Alanı     : Sol üstteki '🟢 ⚡ RS-485 / MODBUS' (Mavi) ve '🟢 🖥️ RS-232 / SERİ TEST' (Turuncu) butonlarıyla iki mod birbirine karışmadan geçiş yapılır.\n" +
+                  "   • DB9 Pin Dizilimi & Null-Modem: Pin 2=RXD (Veri Alma), Pin 3=TXD (Gönderme), Pin 5=GND (Toprak), Pin 4=DTR (+12V Çıkış), Pin 7=RTS (+12V Çıkış), Pin 6=DSR (Giriş), Pin 8=CTS (Giriş), Pin 1=CD (Giriş). PC ile Terazi/PLC/Sensör arasında Çapraz (Null-Modem: Pin 2 <-> Pin 3 çapraz, Pin 5 <-> Pin 5 düz) kablo kullanılır.\n" +
+                  "   • Donanım Pin Kontrolü & LED'ler: Porttan beslenen dönüştürücüler için DTR/RTS (+12V) pinlerini canlı açıp kapatabilir, CTS/DSR/CD girişlerini canlı LED olarak izleyebilirsiniz.\n" +
+                  "   • Loopback Donanım Testi       : DB9 soketinde Pin 2 (RXD) ile Pin 3 (TXD)'ü kısa devre edip '🔄 Loopback Test' butonuyla USB-RS232 dönüştürücü ve kablo sağlamlığını doğrulayın.\n" +
+                  "   • Serbest Terminal & Değer Ayıklama: Yeşil '▶ Başlat' / Kırmızı '⏹ Durdur' ile canlı veri akışını yönetin; ASCII veya HEX komutlara otomatik CR/LF/STX-ETX ve Checksum (CRC-16, LRC, XOR BCC, Sum8) ekleyin; terazilerden gelen ('ST,GS,+0024.50 kg') sayısal değerleri otomatik ayıklayıp Trend Grafiğine aktarın.\n" +
+                  "   • RS-232 Otomatik Baud Bulucu  : 'Hepsi (Önce Pasif Dinleme, Yanıt Yoksa Aktif Sorgu)' yöntemiyle cihazın Baud hızı, Data Biti (8/7), Parity ve Stop bitini otomatik bulun.\n\n" +
+                  "4. MODBUS İSTİSNA KODLARI & İLETİŞİM:\n" +
+                  "   • 01 Geçersiz Fonksiyon | 02 Geçersiz Adres | 03 Geçersiz Değer | Timeout ('🔍 Cihaz Bul' ile tarayın)\n" +
+                  "   • Geliştirici & İletişim: asriakdeniz@gmail.com - www.asriakdeniz.com";
         }
 
         UpdateTopmostButton();

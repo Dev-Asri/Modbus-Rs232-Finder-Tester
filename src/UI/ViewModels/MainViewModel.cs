@@ -96,6 +96,45 @@ public sealed class PersistentUserSettings
     public bool EnableSqliteLog { get; set; } = true;
     public string CsvLogPath { get; set; } = string.Empty;
     public string SqliteLogPath { get; set; } = string.Empty;
+
+    // Workspace Mode & RS-232 Settings
+    public bool IsRs232Workspace { get; set; }
+    public int SelectedRs232TabIndex { get; set; }
+    public string Rs232ComPort { get; set; } = "COM1";
+    public int Rs232BaudRate { get; set; } = 9600;
+    public int Rs232DataBits { get; set; } = 8;
+    public ModbusParity Rs232Parity { get; set; } = ModbusParity.None;
+    public ModbusStopBits Rs232StopBits { get; set; } = ModbusStopBits.One;
+    public Rs232HandshakeKind Rs232Handshake { get; set; } = Rs232HandshakeKind.None;
+    public bool Rs232DtrEnable { get; set; } = true;
+    public bool Rs232RtsEnable { get; set; } = true;
+    public Rs232LineEndingKind Rs232LineEnding { get; set; } = Rs232LineEndingKind.CrLf;
+    public Rs232ChecksumKind Rs232Checksum { get; set; } = Rs232ChecksumKind.None;
+    public string Rs232SendText { get; set; } = "READ?";
+    public bool Rs232SendAsHex { get; set; }
+    public int Rs232AutoSendIntervalMs { get; set; } = 1000;
+    public bool Rs232PlotToTrend { get; set; } = true;
+    public int Rs232AutoBaudModeIndex { get; set; }
+    public bool Rs232AutoBaudIsActiveProbe { get; set; }
+    public string Rs232ProbeCommandText { get; set; } = "READ?";
+    public bool Rs232ProbeIsHex { get; set; }
+    public int Rs232ListenWindowMs { get; set; } = 350;
+    public bool Rs232StopOnFirstMatch { get; set; }
+    public bool Rs232ScanBaud1200 { get; set; }
+    public bool Rs232ScanBaud2400 { get; set; }
+    public bool Rs232ScanBaud4800 { get; set; }
+    public bool Rs232ScanBaud9600 { get; set; } = true;
+    public bool Rs232ScanBaud19200 { get; set; } = true;
+    public bool Rs232ScanBaud38400 { get; set; } = true;
+    public bool Rs232ScanBaud57600 { get; set; }
+    public bool Rs232ScanBaud115200 { get; set; } = true;
+    public bool Rs232ScanDataBits8 { get; set; } = true;
+    public bool Rs232ScanDataBits7 { get; set; }
+    public bool Rs232ScanParityNone { get; set; } = true;
+    public bool Rs232ScanParityEven { get; set; } = true;
+    public bool Rs232ScanParityOdd { get; set; }
+    public bool Rs232ScanStopBits1 { get; set; } = true;
+    public bool Rs232ScanStopBits2 { get; set; }
 }
 
 public sealed record ProfileCatalogEntry(
@@ -190,11 +229,16 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
     private readonly AddressScanner _addressScanner;
     private readonly ConnectionAutoDiscoverer _connectionDiscoverer;
     private readonly BuiltInModbusSlave _simulator;
+    private readonly Rs232TerminalService _rs232Service = new();
 
     private IModbusTransport? _transport;
     private CancellationTokenSource? _pollCts;
     private CancellationTokenSource? _scanCts;
     private CancellationTokenSource? _discoveryCts;
+    private CancellationTokenSource? _rs232AutoBaudCts;
+    private CancellationTokenSource? _rs232AutoSendCts;
+    private double? _rs232MinNumeric;
+    private double? _rs232MaxNumeric;
     private DeviceProfile? _activeProfile;
     private string? _matchedProfilePath;
     private readonly List<RawFrameRecord> _allSnifferFrames = new();
@@ -221,6 +265,27 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
         _simulator = simulator;
 
         _simulator.StatusChanged += (_, msg) => AddSystemLog(msg);
+        _rs232Service.StatusMessageRaised += (_, msg) => AddSystemLog(msg);
+        _rs232Service.FrameCaptured += OnRs232FrameCaptured;
+        _rs232Service.PinStatesUpdated += (_, pins) =>
+        {
+            RunOnUi(() =>
+            {
+                Rs232CtsHolding = pins.Cts;
+                Rs232DsrHolding = pins.Dsr;
+                Rs232CdHolding = pins.Cd;
+            });
+        };
+        _rs232Service.ConnectionStateChanged += (_, open) =>
+        {
+            RunOnUi(() =>
+            {
+                IsRs232Open = open;
+                Rs232StatusText = open
+                    ? (IsEnglish ? $"RS-232 Open ({Rs232ComPort})" : $"RS-232 Açık ({Rs232ComPort})")
+                    : (IsEnglish ? "RS-232 Closed" : "RS-232 Kapalı");
+            });
+        };
 
         (string startIp, string endIp) = ConnectionAutoDiscoverer.SuggestLocalSubnetRange();
         _discoveryStartIp = startIp;
@@ -460,6 +525,149 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
     public ObservableCollection<AlarmEvent> AlarmHistory { get; } = new();
     public ObservableCollection<string> SystemLogs { get; } = new();
 
+    // ==================== WORKSPACE MODE (RS-485 / MODBUS vs RS-232 / SERIAL TEST) ====================
+    [ObservableProperty] private bool _isRs232Workspace;
+    [ObservableProperty] private int _selectedRs232TabIndex;
+
+    [RelayCommand]
+    private void SelectModbusWorkspace() => IsRs232Workspace = false;
+
+    [RelayCommand]
+    private void SelectRs232Workspace() => IsRs232Workspace = true;
+
+    // ==================== RS-232 CONNECTION, PIN CONTROL, TERMINAL & AUTO-BAUD ====================
+    public IReadOnlyList<Rs232HandshakeKind> Rs232HandshakeOptions { get; } = Enum.GetValues<Rs232HandshakeKind>();
+    public IReadOnlyList<Rs232LineEndingKind> Rs232LineEndingOptions { get; } = Enum.GetValues<Rs232LineEndingKind>();
+    public IReadOnlyList<Rs232ChecksumKind> Rs232ChecksumOptions { get; } = Enum.GetValues<Rs232ChecksumKind>();
+    public ObservableCollection<string> Rs232AutoBaudModes { get; } = new()
+    {
+        "Hepsi (Önce Pasif Dinleme, Yanıt Yoksa Aktif Sorgu)",
+        "Pasif Dinleme (Sürekli Veri Basan Terazi / Barkod / Sensör)",
+        "Aktif Komut Göndererek Arama (Sorgu-Yanıt Cihazları)"
+    };
+    public ObservableCollection<Rs232TerminalFrame> Rs232Frames { get; } = new();
+    public ObservableCollection<Rs232AutoBaudCandidate> Rs232DiscoveredCandidates { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedRs232SummaryText))]
+    private string _rs232ComPort = "COM1";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedRs232SummaryText))]
+    private int _rs232BaudRate = 9600;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedRs232SummaryText))]
+    private int _rs232DataBits = 8;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedRs232SummaryText))]
+    private ModbusParity _rs232Parity = ModbusParity.None;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedRs232SummaryText))]
+    private ModbusStopBits _rs232StopBits = ModbusStopBits.One;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedRs232SummaryText))]
+    private Rs232HandshakeKind _rs232Handshake = Rs232HandshakeKind.None;
+
+    [ObservableProperty] private bool _rs232DtrEnable = true;
+    [ObservableProperty] private bool _rs232RtsEnable = true;
+    [ObservableProperty] private Rs232LineEndingKind _rs232LineEnding = Rs232LineEndingKind.CrLf;
+    [ObservableProperty] private Rs232ChecksumKind _rs232Checksum = Rs232ChecksumKind.None;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRs232MonitoringActive))]
+    private bool _isRs232Open;
+
+    [ObservableProperty] private string _rs232StatusText = "RS-232 Kapalı";
+
+    // Live Hardware Input Pin States
+    [ObservableProperty] private bool _rs232CtsHolding;
+    [ObservableProperty] private bool _rs232DsrHolding;
+    [ObservableProperty] private bool _rs232CdHolding;
+
+    // Loopback Test
+    [ObservableProperty] private string _rs232LoopbackResultText = "DB9 Pin 2 (RXD) ile Pin 3 (TXD) uçlarını kısa devre edip testi başlatın.";
+
+    // Terminal & Telemetry Extraction
+    [ObservableProperty] private string _rs232SendText = "READ?";
+    [ObservableProperty] private bool _rs232SendAsHex;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRs232MonitoringActive))]
+    private bool _rs232TerminalPaused;
+
+    public bool IsRs232MonitoringActive => IsRs232Open && !Rs232TerminalPaused;
+
+    [ObservableProperty] private bool _rs232AutoSendEnabled;
+    [ObservableProperty] private int _rs232AutoSendIntervalMs = 1000;
+    [ObservableProperty] private bool _rs232PlotToTrend = true;
+    [ObservableProperty] private string _rs232LastAsciiLine = "-";
+    [ObservableProperty] private string _rs232LastNumericDisplay = "-";
+    [ObservableProperty] private int _rs232RxCount;
+    [ObservableProperty] private int _rs232TxCount;
+    [ObservableProperty] private string _rs232MinMaxDisplay = "Min: -   |   Max: -";
+
+    // RS-232 Auto-Baud Discovery
+    [ObservableProperty] private string _selectedRs232AutoBaudMode = "Hepsi (Önce Pasif Dinleme, Yanıt Yoksa Aktif Sorgu)";
+    [ObservableProperty] private string _rs232ProbeCommandText = "READ?";
+    [ObservableProperty] private bool _rs232ProbeIsHex;
+    [ObservableProperty] private int _rs232ListenWindowMs = 350;
+    [ObservableProperty] private bool _rs232StopOnFirstMatch;
+    [ObservableProperty] private bool _isDiscoveringRs232Baud;
+    [ObservableProperty] private double _rs232AutoBaudProgressPercent;
+    [ObservableProperty] private string _rs232AutoBaudProgressText = "RS-232 cihazın Baud hızını ve çerçeve yapısını bulmak için taramayı başlatın.";
+
+    [ObservableProperty] private bool _rs232ScanBaud1200;
+    [ObservableProperty] private bool _rs232ScanBaud2400;
+    [ObservableProperty] private bool _rs232ScanBaud4800;
+    [ObservableProperty] private bool _rs232ScanBaud9600 = true;
+    [ObservableProperty] private bool _rs232ScanBaud19200 = true;
+    [ObservableProperty] private bool _rs232ScanBaud38400 = true;
+    [ObservableProperty] private bool _rs232ScanBaud57600;
+    [ObservableProperty] private bool _rs232ScanBaud115200 = true;
+    [ObservableProperty] private bool _rs232ScanDataBits8 = true;
+    [ObservableProperty] private bool _rs232ScanDataBits7;
+    [ObservableProperty] private bool _rs232ScanParityNone = true;
+    [ObservableProperty] private bool _rs232ScanParityEven = true;
+    [ObservableProperty] private bool _rs232ScanParityOdd;
+    [ObservableProperty] private bool _rs232ScanStopBits1 = true;
+    [ObservableProperty] private bool _rs232ScanStopBits2;
+
+    public string SelectedRs232SummaryText
+    {
+        get
+        {
+            string stopStr = Rs232StopBits switch
+            {
+                ModbusStopBits.Two => "2",
+                ModbusStopBits.OnePointFive => "1.5",
+                _ => "1"
+            };
+            string parityChar = Rs232Parity switch
+            {
+                ModbusParity.Even => "E",
+                ModbusParity.Odd => "O",
+                ModbusParity.Mark => "M",
+                ModbusParity.Space => "S",
+                _ => "N"
+            };
+            return $"{Rs232ComPort}, RS-232, {Rs232BaudRate}, {Rs232DataBits}, {stopStr}, {parityChar}";
+        }
+    }
+
+    partial void OnRs232DtrEnableChanged(bool value) => _rs232Service.SetDtr(value);
+    partial void OnRs232RtsEnableChanged(bool value) => _rs232Service.SetRts(value, Rs232Handshake);
+    partial void OnRs232AutoSendEnabledChanged(bool value)
+    {
+        if (value)
+            StartRs232AutoSendLoop();
+        else
+            StopRs232AutoSendLoop();
+    }
+
     partial void OnIsOneBasedAddressingChanged(bool value)
     {
         foreach (var row in RegisterRows)
@@ -551,6 +759,40 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
 
         if (DiscoveryProgressText is "Bilinmeyen cihazı bulmak için taramayı başlatın." or "Start scanning to find unknown devices.")
             DiscoveryProgressText = isEn ? "Start scanning to find unknown devices." : "Bilinmeyen cihazı bulmak için taramayı başlatın.";
+
+        // RS-232 Auto-Baud Modes
+        int rs232ModeIdx = GetRs232AutoBaudModeIndex(SelectedRs232AutoBaudMode);
+        Rs232AutoBaudModes.Clear();
+        Rs232AutoBaudModes.Add(isEn
+            ? "All (Try Passive Listening First, Then Active Query)"
+            : "Hepsi (Önce Pasif Dinleme, Yanıt Yoksa Aktif Sorgu)");
+        Rs232AutoBaudModes.Add(isEn
+            ? "Passive Listening (Streaming Scale / Barcode / Sensor)"
+            : "Pasif Dinleme (Sürekli Veri Basan Terazi / Barkod / Sensör)");
+        Rs232AutoBaudModes.Add(isEn
+            ? "Active Query Probe (Command-Response Devices)"
+            : "Aktif Komut Göndererek Arama (Sorgu-Yanıt Cihazları)");
+        SelectedRs232AutoBaudMode = Rs232AutoBaudModes[Math.Clamp(rs232ModeIdx, 0, Rs232AutoBaudModes.Count - 1)];
+
+        Rs232StatusText = IsRs232Open
+            ? (isEn ? $"RS-232 Open ({Rs232ComPort})" : $"RS-232 Açık ({Rs232ComPort})")
+            : (isEn ? "RS-232 Closed" : "RS-232 Kapalı");
+
+        if (Rs232LoopbackResultText.StartsWith("DB9 Pin 2", StringComparison.OrdinalIgnoreCase) ||
+            Rs232LoopbackResultText.StartsWith("Short DB9 Pin 2", StringComparison.OrdinalIgnoreCase))
+        {
+            Rs232LoopbackResultText = isEn
+                ? "Short DB9 Pin 2 (RXD) and Pin 3 (TXD) together, then click Run Loopback Test."
+                : "DB9 Pin 2 (RXD) ile Pin 3 (TXD) uçlarını kısa devre edip testi başlatın.";
+        }
+
+        if (Rs232AutoBaudProgressText.StartsWith("RS-232 cihazın", StringComparison.OrdinalIgnoreCase) ||
+            Rs232AutoBaudProgressText.StartsWith("Start scan to find", StringComparison.OrdinalIgnoreCase))
+        {
+            Rs232AutoBaudProgressText = isEn
+                ? "Start scan to find the RS-232 device's Baud rate and framing."
+                : "RS-232 cihazın Baud hızını ve çerçeve yapısını bulmak için taramayı başlatın.";
+        }
     }
 
     [RelayCommand]
@@ -1890,6 +2132,414 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
     [RelayCommand]
     private void ClearTrend() => TrendCleared?.Invoke();
 
+    // ==================== RS-232 COMMANDS & HANDLERS ====================
+    [RelayCommand]
+    private void OpenRs232()
+    {
+        try
+        {
+            _rs232Service.Open(
+                Rs232ComPort,
+                Rs232BaudRate,
+                Rs232DataBits,
+                Rs232Parity,
+                Rs232StopBits,
+                Rs232Handshake,
+                Rs232DtrEnable,
+                Rs232RtsEnable);
+            Rs232TerminalPaused = false;
+        }
+        catch (Exception ex)
+        {
+            IsRs232Open = false;
+            Rs232StatusText = IsEnglish ? "RS-232 Error" : "RS-232 Hatası";
+            AddSystemLog($"RS-232 port açma hatası ({Rs232ComPort}): {ex.Message}");
+            MessageBox.Show(ex.Message, IsEnglish ? "RS-232 Port Error" : "RS-232 Port Hatası", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    [RelayCommand]
+    private void StartRs232Monitoring()
+    {
+        if (!IsRs232Open)
+            OpenRs232();
+
+        if (IsRs232Open)
+            Rs232TerminalPaused = false;
+    }
+
+    [RelayCommand]
+    private void StopRs232Monitoring()
+    {
+        Rs232TerminalPaused = true;
+        StopRs232AutoSendLoop();
+        Rs232AutoSendEnabled = false;
+    }
+
+    [RelayCommand]
+    private void CloseRs232()
+    {
+        StopRs232AutoSendLoop();
+        Rs232AutoSendEnabled = false;
+        _rs232Service.Close();
+    }
+
+    [RelayCommand]
+    private void OpenRs232AutoBaudTab()
+    {
+        IsRs232Workspace = true;
+        SelectedRs232TabIndex = 2;
+    }
+
+    [RelayCommand]
+    private void SendRs232()
+    {
+        try
+        {
+            if (!IsRs232Open)
+                OpenRs232();
+
+            if (!IsRs232Open)
+                return;
+
+            _rs232Service.Send(Rs232SendText, Rs232SendAsHex, Rs232LineEnding, Rs232Checksum);
+        }
+        catch (Exception ex)
+        {
+            AddSystemLog($"RS-232 gönderim hatası: {ex.Message}");
+            MessageBox.Show(ex.Message, IsEnglish ? "RS-232 Send Error" : "RS-232 Gönderim Hatası", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    [RelayCommand]
+    private void SendRs232Preset(string? presetCommand)
+    {
+        if (string.IsNullOrWhiteSpace(presetCommand))
+            return;
+
+        Rs232SendAsHex = false;
+        Rs232SendText = presetCommand;
+        SendRs232();
+    }
+
+    [RelayCommand]
+    private void ClearRs232Terminal()
+    {
+        Rs232Frames.Clear();
+        Rs232RxCount = 0;
+        Rs232TxCount = 0;
+        _rs232MinNumeric = null;
+        _rs232MaxNumeric = null;
+        Rs232LastAsciiLine = "-";
+        Rs232LastNumericDisplay = "-";
+        Rs232MinMaxDisplay = "Min: -   |   Max: -";
+    }
+
+    private void StartRs232AutoSendLoop()
+    {
+        StopRs232AutoSendLoop();
+        _rs232AutoSendCts = new CancellationTokenSource();
+        CancellationToken ct = _rs232AutoSendCts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            while (!ct.IsCancellationRequested && Rs232AutoSendEnabled)
+            {
+                try
+                {
+                    if (_rs232Service.IsOpen && !string.IsNullOrEmpty(Rs232SendText))
+                    {
+                        _rs232Service.Send(Rs232SendText, Rs232SendAsHex, Rs232LineEnding, Rs232Checksum);
+                    }
+                }
+                catch
+                {
+                }
+
+                int delay = Math.Clamp(Rs232AutoSendIntervalMs, 50, 60000);
+                try { await Task.Delay(delay, ct).ConfigureAwait(false); } catch { break; }
+            }
+        }, ct);
+    }
+
+    private void StopRs232AutoSendLoop()
+    {
+        try { _rs232AutoSendCts?.Cancel(); } catch { }
+        try { _rs232AutoSendCts?.Dispose(); } catch { }
+        _rs232AutoSendCts = null;
+    }
+
+    private void OnRs232FrameCaptured(object? sender, Rs232TerminalFrame frame)
+    {
+        if (Rs232TerminalPaused)
+            return;
+
+        RunOnUi(() =>
+        {
+            Rs232Frames.Insert(0, frame);
+            if (Rs232Frames.Count > 1500)
+                Rs232Frames.RemoveAt(Rs232Frames.Count - 1);
+
+            if (frame.Direction == FrameDirection.Tx)
+            {
+                Rs232TxCount++;
+                return;
+            }
+
+            Rs232RxCount++;
+            Rs232LastAsciiLine = frame.AsciiText;
+
+            if (frame.ExtractedNumber.HasValue)
+            {
+                double val = frame.ExtractedNumber.Value;
+                Rs232LastNumericDisplay = frame.ExtractedNumberDisplay;
+
+                if (!_rs232MinNumeric.HasValue || val < _rs232MinNumeric.Value)
+                    _rs232MinNumeric = val;
+                if (!_rs232MaxNumeric.HasValue || val > _rs232MaxNumeric.Value)
+                    _rs232MaxNumeric = val;
+
+                Rs232MinMaxDisplay = $"Min: {_rs232MinNumeric.Value:0.###}   |   Max: {_rs232MaxNumeric.Value:0.###}";
+
+                if (Rs232PlotToTrend)
+                {
+                    TrendPointAdded?.Invoke("RS232_STREAM", $"RS-232 ({Rs232ComPort})", frame.Timestamp, val);
+                }
+            }
+        });
+    }
+
+    public async Task ExportRs232FramesAsync(string filePath)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("Zaman;Yön;BaytSayısı;ASCII;HamHex;AyıklananDeğer");
+        foreach (Rs232TerminalFrame f in Rs232Frames.Reverse())
+        {
+            sb.AppendLine($"{f.TimestampFormatted};{f.DirectionText};{f.ByteCount};\"{f.AsciiText.Replace("\"", "\"\"")}\";{f.HexText};{f.ExtractedNumberDisplay}");
+        }
+        await File.WriteAllTextAsync(filePath, sb.ToString(), new UTF8Encoding(true));
+        AddSystemLog($"RS-232 terminal kayıtları dışa aktarıldı: {filePath}");
+    }
+
+    [RelayCommand]
+    private async Task RunRs232LoopbackTestAsync()
+    {
+        Rs232LoopbackResultText = IsEnglish
+            ? $"Testing Pin 2 (RXD) <-> Pin 3 (TXD) loopback on {Rs232ComPort}..."
+            : $"{Rs232ComPort} üzerinde Pin 2 (RXD) <-> Pin 3 (TXD) Loopback testi yapılıyor...";
+
+        var (passed, report) = await _rs232Service.RunLoopbackTestAsync(
+            Rs232ComPort,
+            Rs232BaudRate,
+            Rs232DataBits,
+            Rs232Parity,
+            Rs232StopBits,
+            IsEnglish);
+
+        Rs232LoopbackResultText = report;
+        AddSystemLog(report);
+    }
+
+    [RelayCommand]
+    private void Rs232SelectAllBauds()
+    {
+        Rs232ScanBaud1200 = true;
+        Rs232ScanBaud2400 = true;
+        Rs232ScanBaud4800 = true;
+        Rs232ScanBaud9600 = true;
+        Rs232ScanBaud19200 = true;
+        Rs232ScanBaud38400 = true;
+        Rs232ScanBaud57600 = true;
+        Rs232ScanBaud115200 = true;
+    }
+
+    [RelayCommand]
+    private void Rs232SelectCommonBauds()
+    {
+        Rs232ScanBaud1200 = false;
+        Rs232ScanBaud2400 = false;
+        Rs232ScanBaud4800 = false;
+        Rs232ScanBaud9600 = true;
+        Rs232ScanBaud19200 = true;
+        Rs232ScanBaud38400 = true;
+        Rs232ScanBaud57600 = false;
+        Rs232ScanBaud115200 = true;
+    }
+
+    [RelayCommand]
+    private void Rs232SelectAllFramings()
+    {
+        Rs232ScanDataBits8 = true;
+        Rs232ScanDataBits7 = true;
+        Rs232ScanParityNone = true;
+        Rs232ScanParityEven = true;
+        Rs232ScanParityOdd = true;
+        Rs232ScanStopBits1 = true;
+        Rs232ScanStopBits2 = true;
+    }
+
+    [RelayCommand]
+    private void Rs232SelectStandardFramings()
+    {
+        Rs232ScanDataBits8 = true;
+        Rs232ScanDataBits7 = false;
+        Rs232ScanParityNone = true;
+        Rs232ScanParityEven = true;
+        Rs232ScanParityOdd = false;
+        Rs232ScanStopBits1 = true;
+        Rs232ScanStopBits2 = false;
+    }
+
+    [RelayCommand]
+    private async Task StartRs232AutoBaudAsync()
+    {
+        if (IsDiscoveringRs232Baud)
+            return;
+
+        var bauds = new List<int>();
+        if (Rs232ScanBaud1200) bauds.Add(1200);
+        if (Rs232ScanBaud2400) bauds.Add(2400);
+        if (Rs232ScanBaud4800) bauds.Add(4800);
+        if (Rs232ScanBaud9600) bauds.Add(9600);
+        if (Rs232ScanBaud19200) bauds.Add(19200);
+        if (Rs232ScanBaud38400) bauds.Add(38400);
+        if (Rs232ScanBaud57600) bauds.Add(57600);
+        if (Rs232ScanBaud115200) bauds.Add(115200);
+
+        var dbList = new List<int>();
+        if (Rs232ScanDataBits8) dbList.Add(8);
+        if (Rs232ScanDataBits7) dbList.Add(7);
+
+        var parList = new List<ModbusParity>();
+        if (Rs232ScanParityNone) parList.Add(ModbusParity.None);
+        if (Rs232ScanParityEven) parList.Add(ModbusParity.Even);
+        if (Rs232ScanParityOdd) parList.Add(ModbusParity.Odd);
+
+        var sbList = new List<ModbusStopBits>();
+        if (Rs232ScanStopBits1) sbList.Add(ModbusStopBits.One);
+        if (Rs232ScanStopBits2) sbList.Add(ModbusStopBits.Two);
+
+        var framings = new List<(int, ModbusParity, ModbusStopBits)>();
+        foreach (int db in dbList)
+            foreach (ModbusParity p in parList)
+                foreach (ModbusStopBits sb in sbList)
+                    framings.Add((db, p, sb));
+
+        if (bauds.Count == 0 || framings.Count == 0)
+        {
+            Rs232AutoBaudProgressText = IsEnglish
+                ? "Please select at least one Baud rate, Data bit, Parity, and Stop bit."
+                : "Lütfen en az bir Baud hızı, Data biti, Eşlik ve Stop biti seçin.";
+            return;
+        }
+
+        bool isAllPorts = SelectedDiscoveryComPort is "Tüm COM Portları" or "All COM Ports";
+        IReadOnlyList<string> ports = isAllPorts ? AvailableComPorts.ToList() : [SelectedDiscoveryComPort];
+        if (ports.Count == 0)
+            ports = [Rs232ComPort];
+
+        _rs232AutoBaudCts = new CancellationTokenSource();
+        CancellationToken ct = _rs232AutoBaudCts.Token;
+        IsDiscoveringRs232Baud = true;
+        Rs232DiscoveredCandidates.Clear();
+        Rs232AutoBaudProgressPercent = 0;
+
+        int modeIdx = GetRs232AutoBaudModeIndex(SelectedRs232AutoBaudMode);
+        Rs232AutoBaudScanKind scanKind = modeIdx switch
+        {
+            1 => Rs232AutoBaudScanKind.PassiveOnly,
+            2 => Rs232AutoBaudScanKind.ActiveOnly,
+            _ => Rs232AutoBaudScanKind.Both
+        };
+
+        var progress = new Progress<Rs232AutoBaudProgress>(p =>
+        {
+            if (!IsDiscoveringRs232Baud || ct.IsCancellationRequested)
+                return;
+
+            Rs232AutoBaudProgressPercent = p.TotalSteps > 0 ? Math.Min(100.0, (double)p.CompletedSteps / p.TotalSteps * 100.0) : 100.0;
+            Rs232AutoBaudProgressText = $"({p.CompletedSteps}/{p.TotalSteps}) {p.CurrentTarget}";
+            if (p.Candidate is not null)
+                Rs232DiscoveredCandidates.Add(p.Candidate);
+        });
+
+        try
+        {
+            await _rs232Service.DiscoverRs232BaudAsync(
+                ports,
+                bauds,
+                framings,
+                scanKind,
+                Rs232ProbeCommandText,
+                Rs232ProbeIsHex,
+                Rs232LineEnding,
+                Rs232ListenWindowMs,
+                Rs232StopOnFirstMatch,
+                progress,
+                ct);
+
+            Rs232AutoBaudProgressPercent = 100;
+            Rs232AutoBaudProgressText = IsEnglish
+                ? $"RS-232 scan completed. Matching configurations found: {Rs232DiscoveredCandidates.Count}"
+                : $"RS-232 taraması tamamlandı. Bulunan uygun çerçeve sayısı: {Rs232DiscoveredCandidates.Count}";
+        }
+        catch (OperationCanceledException)
+        {
+            Rs232AutoBaudProgressText = IsEnglish
+                ? $"RS-232 scan stopped. Found: {Rs232DiscoveredCandidates.Count}"
+                : $"RS-232 taraması durduruldu. Bulunan: {Rs232DiscoveredCandidates.Count}";
+        }
+        catch (Exception ex)
+        {
+            Rs232AutoBaudProgressText = $"RS-232 tarama hatası: {ex.Message}";
+        }
+        finally
+        {
+            IsDiscoveringRs232Baud = false;
+            _rs232AutoBaudCts?.Dispose();
+            _rs232AutoBaudCts = null;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelRs232AutoBaud()
+    {
+        if (_rs232AutoBaudCts is not null && !_rs232AutoBaudCts.IsCancellationRequested)
+        {
+            Rs232AutoBaudProgressText = IsEnglish ? "Stopping RS-232 scan..." : "RS-232 taraması durduruluyor...";
+            _rs232AutoBaudCts.Cancel();
+        }
+    }
+
+    private static int GetRs232AutoBaudModeIndex(string? modeText)
+    {
+        if (string.IsNullOrWhiteSpace(modeText))
+            return 0;
+        if (modeText.StartsWith("Pasif", StringComparison.OrdinalIgnoreCase) ||
+            modeText.StartsWith("Passive", StringComparison.OrdinalIgnoreCase))
+            return 1;
+        if (modeText.StartsWith("Aktif", StringComparison.OrdinalIgnoreCase) ||
+            modeText.StartsWith("Active", StringComparison.OrdinalIgnoreCase))
+            return 2;
+        return 0;
+    }
+
+    [RelayCommand]
+    private void ConnectToRs232Candidate(Rs232AutoBaudCandidate? candidate)
+    {
+        if (candidate is null)
+            return;
+
+        Rs232ComPort = candidate.PortName;
+        Rs232BaudRate = candidate.BaudRate;
+        Rs232DataBits = candidate.DataBits;
+        Rs232Parity = candidate.Parity;
+        Rs232StopBits = candidate.StopBits;
+
+        SelectedRs232TabIndex = 1;
+        OpenRs232();
+    }
+
     private void OnRawFrameCaptured(object? sender, RawFrameRecord frame)
     {
         if (IsSnifferPaused)
@@ -2043,7 +2693,43 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
         nameof(EnableCsvLog),
         nameof(EnableSqliteLog),
         nameof(CsvLogPath),
-        nameof(SqliteLogPath)
+        nameof(SqliteLogPath),
+        nameof(IsRs232Workspace),
+        nameof(SelectedRs232TabIndex),
+        nameof(Rs232ComPort),
+        nameof(Rs232BaudRate),
+        nameof(Rs232DataBits),
+        nameof(Rs232Parity),
+        nameof(Rs232StopBits),
+        nameof(Rs232Handshake),
+        nameof(Rs232DtrEnable),
+        nameof(Rs232RtsEnable),
+        nameof(Rs232LineEnding),
+        nameof(Rs232Checksum),
+        nameof(Rs232SendText),
+        nameof(Rs232SendAsHex),
+        nameof(Rs232AutoSendIntervalMs),
+        nameof(Rs232PlotToTrend),
+        nameof(SelectedRs232AutoBaudMode),
+        nameof(Rs232ProbeCommandText),
+        nameof(Rs232ProbeIsHex),
+        nameof(Rs232ListenWindowMs),
+        nameof(Rs232StopOnFirstMatch),
+        nameof(Rs232ScanBaud1200),
+        nameof(Rs232ScanBaud2400),
+        nameof(Rs232ScanBaud4800),
+        nameof(Rs232ScanBaud9600),
+        nameof(Rs232ScanBaud19200),
+        nameof(Rs232ScanBaud38400),
+        nameof(Rs232ScanBaud57600),
+        nameof(Rs232ScanBaud115200),
+        nameof(Rs232ScanDataBits8),
+        nameof(Rs232ScanDataBits7),
+        nameof(Rs232ScanParityNone),
+        nameof(Rs232ScanParityEven),
+        nameof(Rs232ScanParityOdd),
+        nameof(Rs232ScanStopBits1),
+        nameof(Rs232ScanStopBits2)
     };
 
     private void OnSelfPropertyChangedForPersistence(object? sender, PropertyChangedEventArgs e)
@@ -2130,7 +2816,44 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
                 EnableCsvLog = EnableCsvLog,
                 EnableSqliteLog = EnableSqliteLog,
                 CsvLogPath = CsvLogPath,
-                SqliteLogPath = SqliteLogPath
+                SqliteLogPath = SqliteLogPath,
+                IsRs232Workspace = IsRs232Workspace,
+                SelectedRs232TabIndex = SelectedRs232TabIndex,
+                Rs232ComPort = Rs232ComPort,
+                Rs232BaudRate = Rs232BaudRate,
+                Rs232DataBits = Rs232DataBits,
+                Rs232Parity = Rs232Parity,
+                Rs232StopBits = Rs232StopBits,
+                Rs232Handshake = Rs232Handshake,
+                Rs232DtrEnable = Rs232DtrEnable,
+                Rs232RtsEnable = Rs232RtsEnable,
+                Rs232LineEnding = Rs232LineEnding,
+                Rs232Checksum = Rs232Checksum,
+                Rs232SendText = Rs232SendText,
+                Rs232SendAsHex = Rs232SendAsHex,
+                Rs232AutoSendIntervalMs = Rs232AutoSendIntervalMs,
+                Rs232PlotToTrend = Rs232PlotToTrend,
+                Rs232AutoBaudModeIndex = GetRs232AutoBaudModeIndex(SelectedRs232AutoBaudMode),
+                Rs232AutoBaudIsActiveProbe = GetRs232AutoBaudModeIndex(SelectedRs232AutoBaudMode) == 2,
+                Rs232ProbeCommandText = Rs232ProbeCommandText,
+                Rs232ProbeIsHex = Rs232ProbeIsHex,
+                Rs232ListenWindowMs = Rs232ListenWindowMs,
+                Rs232StopOnFirstMatch = Rs232StopOnFirstMatch,
+                Rs232ScanBaud1200 = Rs232ScanBaud1200,
+                Rs232ScanBaud2400 = Rs232ScanBaud2400,
+                Rs232ScanBaud4800 = Rs232ScanBaud4800,
+                Rs232ScanBaud9600 = Rs232ScanBaud9600,
+                Rs232ScanBaud19200 = Rs232ScanBaud19200,
+                Rs232ScanBaud38400 = Rs232ScanBaud38400,
+                Rs232ScanBaud57600 = Rs232ScanBaud57600,
+                Rs232ScanBaud115200 = Rs232ScanBaud115200,
+                Rs232ScanDataBits8 = Rs232ScanDataBits8,
+                Rs232ScanDataBits7 = Rs232ScanDataBits7,
+                Rs232ScanParityNone = Rs232ScanParityNone,
+                Rs232ScanParityEven = Rs232ScanParityEven,
+                Rs232ScanParityOdd = Rs232ScanParityOdd,
+                Rs232ScanStopBits1 = Rs232ScanStopBits1,
+                Rs232ScanStopBits2 = Rs232ScanStopBits2
             };
 
             string json = JsonSerializer.Serialize(s, SettingsJsonOptions);
@@ -2301,9 +3024,63 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
             if (!string.IsNullOrWhiteSpace(s.SqliteLogPath))
                 SqliteLogPath = s.SqliteLogPath;
 
-            // 7. Restore Active Tab Index
+            // 7. Restore Active Tab Index & RS-232 Workspace Settings
             if (s.SelectedTabIndex is >= 0 and <= 7)
                 SelectedTabIndex = s.SelectedTabIndex;
+
+            IsRs232Workspace = s.IsRs232Workspace;
+            if (s.SelectedRs232TabIndex is >= 0 and <= 2)
+                SelectedRs232TabIndex = s.SelectedRs232TabIndex;
+
+            if (!string.IsNullOrWhiteSpace(s.Rs232ComPort))
+            {
+                if (!AvailableComPorts.Contains(s.Rs232ComPort))
+                    AvailableComPorts.Add(s.Rs232ComPort);
+                Rs232ComPort = s.Rs232ComPort;
+            }
+            if (BaudRates.Contains(s.Rs232BaudRate))
+                Rs232BaudRate = s.Rs232BaudRate;
+            if (DataBitsOptions.Contains(s.Rs232DataBits))
+                Rs232DataBits = s.Rs232DataBits;
+            Rs232Parity = s.Rs232Parity;
+            Rs232StopBits = s.Rs232StopBits;
+            Rs232Handshake = s.Rs232Handshake;
+            Rs232DtrEnable = s.Rs232DtrEnable;
+            Rs232RtsEnable = s.Rs232RtsEnable;
+            Rs232LineEnding = s.Rs232LineEnding;
+            Rs232Checksum = s.Rs232Checksum;
+            if (!string.IsNullOrWhiteSpace(s.Rs232SendText))
+                Rs232SendText = s.Rs232SendText;
+            Rs232SendAsHex = s.Rs232SendAsHex;
+            if (s.Rs232AutoSendIntervalMs >= 50)
+                Rs232AutoSendIntervalMs = s.Rs232AutoSendIntervalMs;
+            Rs232PlotToTrend = s.Rs232PlotToTrend;
+            if (Rs232AutoBaudModes.Count >= 3)
+            {
+                int idx = Math.Clamp(s.Rs232AutoBaudModeIndex, 0, Rs232AutoBaudModes.Count - 1);
+                SelectedRs232AutoBaudMode = Rs232AutoBaudModes[idx];
+            }
+            if (!string.IsNullOrWhiteSpace(s.Rs232ProbeCommandText))
+                Rs232ProbeCommandText = s.Rs232ProbeCommandText;
+            Rs232ProbeIsHex = s.Rs232ProbeIsHex;
+            if (s.Rs232ListenWindowMs >= 100)
+                Rs232ListenWindowMs = s.Rs232ListenWindowMs;
+            Rs232StopOnFirstMatch = s.Rs232StopOnFirstMatch;
+            Rs232ScanBaud1200 = s.Rs232ScanBaud1200;
+            Rs232ScanBaud2400 = s.Rs232ScanBaud2400;
+            Rs232ScanBaud4800 = s.Rs232ScanBaud4800;
+            Rs232ScanBaud9600 = s.Rs232ScanBaud9600;
+            Rs232ScanBaud19200 = s.Rs232ScanBaud19200;
+            Rs232ScanBaud38400 = s.Rs232ScanBaud38400;
+            Rs232ScanBaud57600 = s.Rs232ScanBaud57600;
+            Rs232ScanBaud115200 = s.Rs232ScanBaud115200;
+            Rs232ScanDataBits8 = s.Rs232ScanDataBits8;
+            Rs232ScanDataBits7 = s.Rs232ScanDataBits7;
+            Rs232ScanParityNone = s.Rs232ScanParityNone;
+            Rs232ScanParityEven = s.Rs232ScanParityEven;
+            Rs232ScanParityOdd = s.Rs232ScanParityOdd;
+            Rs232ScanStopBits1 = s.Rs232ScanStopBits1;
+            Rs232ScanStopBits2 = s.Rs232ScanStopBits2;
         }
         catch
         {
@@ -2322,8 +3099,11 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
         SaveUserSettings();
         _isDisposing = true;
         StopPolling();
+        StopRs232AutoSendLoop();
         try { _scanCts?.Cancel(); } catch { }
         try { _discoveryCts?.Cancel(); } catch { }
+        try { _rs232AutoBaudCts?.Cancel(); } catch { }
+        try { _rs232Service.Dispose(); } catch { }
 
         if (_transport is not null)
         {
@@ -2343,8 +3123,11 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
         SaveUserSettings();
         _isDisposing = true;
         StopPolling();
+        StopRs232AutoSendLoop();
         try { _scanCts?.Cancel(); } catch { }
         try { _discoveryCts?.Cancel(); } catch { }
+        try { _rs232AutoBaudCts?.Cancel(); } catch { }
+        try { _rs232Service.Dispose(); } catch { }
         _dataLogger.Dispose();
         _simulator.Dispose();
     }

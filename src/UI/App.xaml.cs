@@ -20,7 +20,7 @@ public partial class App : Application
         DispatcherUnhandledException += (_, args) =>
         {
             LogCrash(args.Exception);
-            MessageBox.Show($"Beklenmeyen bir hata oluştu:\n{args.Exception.Message}", "Modbus Finder-Tester Hata", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Beklenmeyen bir hata oluştu:\n{args.Exception.Message}", "Modbus RS232 Finder & Tester Hata", MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
         };
 

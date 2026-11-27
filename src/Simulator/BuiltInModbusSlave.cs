@@ -26,7 +26,7 @@ public sealed class BuiltInModbusSlave : IAsyncDisposable, IDisposable
         [0x03] = "https://samplecorp.local",
         [0x04] = "Örnek Enerji Analizörü PM-100",
         [0x05] = "PM-100",
-        [0x06] = "Modbus Finder-Tester Simülatör"
+        [0x06] = "Modbus RS232 Finder & Tester Simülatör"
     };
 
     private TcpListener? _listener;

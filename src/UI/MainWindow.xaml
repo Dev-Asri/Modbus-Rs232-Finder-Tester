@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:sp="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF"
         xmlns:conv="clr-namespace:ModbusStudio.UI.Converters"
-        Title="Modbus Finder-Tester — Endüstriyel Modbus İstemci, Tanılama ve Canlı İzleme | asriakdeniz@gmail.com - www.asriakdeniz.com"
+        Title="Modbus RS232 Finder &amp; Tester — Endüstriyel Modbus &amp; RS-232 İstemci, Tanılama ve Canlı İzleme | asriakdeniz@gmail.com - www.asriakdeniz.com"
         Height="680" Width="1160"
         MinHeight="560" MinWidth="920"
         WindowStartupLocation="CenterScreen"
@@ -281,18 +281,44 @@
     </Window.Resources>
 
     <DockPanel>
-        <!-- ==================== TOP SIMULATOR & QUICK ACTIONS HEADER ==================== -->
-        <Border DockPanel.Dock="Top" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="0,0,0,1" Padding="8,6">
+        <!-- ==================== TOP WORKSPACE MODE SWITCHER (RS-485 vs RS-232) & QUICK ACTIONS HEADER ==================== -->
+        <Border x:Name="TopHeaderBorder" DockPanel.Dock="Top" Background="#0F172A" BorderBrush="#0284C7" BorderThickness="0,0,0,3" Padding="8,6">
             <Grid>
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- ZONE 1 (LEFT): SELECTED CONNECTION PARAMETERS SUMMARY + STATUS + QUICK CONNECT/DISCONNECT -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                <!-- ZONE 0 (FAR LEFT): PROMINENT 2-BUTTON PROGRAM MODE SWITCHER (RS-485 / MODBUS vs RS-232 / SERİ TEST) -->
+                <Border Grid.Column="0" Background="#020617" BorderBrush="#475569" BorderThickness="1.5" CornerRadius="7" Padding="4" Margin="0,0,12,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="BtnModeModbus"
+                                Content="🟢 ⚡ RS-485 / MODBUS"
+                                Command="{Binding SelectModbusWorkspaceCommand}"
+                                Style="{StaticResource ModernBtnBase}"
+                                Height="32"
+                                FontSize="12.5"
+                                FontWeight="Bold"
+                                Padding="14,4"
+                                Margin="0,0,5,0"/>
+
+                        <Button x:Name="BtnModeRs232"
+                                Content="⚪ 🖥️ RS-232 / SERİ TEST"
+                                Command="{Binding SelectRs232WorkspaceCommand}"
+                                Style="{StaticResource ModernBtnBase}"
+                                Height="32"
+                                FontSize="12.5"
+                                FontWeight="Bold"
+                                Padding="14,4"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ZONE 1A: RS-485 / MODBUS CONNECTION SUMMARY & QUICK ACTIONS -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0"
+                            Visibility="{Binding IsRs232Workspace, Converter={StaticResource InverseBoolToVis}}">
                     <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="5" Padding="10,4" Margin="0,0,6,0">
                         <TextBlock Text="{Binding SelectedConnectionSummaryText}" Foreground="#38BDF8" FontFamily="Consolas" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
                     </Border>
@@ -318,8 +344,38 @@
                     <Button x:Name="BtnTopFindDevice" Content="🔍 Cihaz Bul" Command="{Binding OpenAutoDeviceDiscoveryCommand}" Style="{StaticResource PurpleBtn}"/>
                 </StackPanel>
 
-                <!-- ZONE 2 (CENTER): COMPACT BUILT-IN SIMULATOR (KEPT IN TOP BAR) -->
-                <Border Grid.Column="2" Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="5" Padding="6,3" Margin="0,0,8,0" HorizontalAlignment="Right">
+                <!-- ZONE 1B: RS-232 CONNECTION SUMMARY & QUICK ACTIONS -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0"
+                            Visibility="{Binding IsRs232Workspace, Converter={StaticResource BoolToVis}}">
+                    <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="5" Padding="10,4" Margin="0,0,6,0">
+                        <TextBlock Text="{Binding SelectedRs232SummaryText}" Foreground="#2DD4BF" FontFamily="Consolas" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </Border>
+
+                    <Border CornerRadius="5" Padding="8,4" BorderThickness="1" Margin="0,0,6,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#1E293B"/>
+                                <Setter Property="BorderBrush" Value="#475569"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRs232Open}" Value="True">
+                                        <Setter Property="Background" Value="#064E3B"/>
+                                        <Setter Property="BorderBrush" Value="#10B981"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Rs232StatusText}" Foreground="#F8FAFC" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </Border>
+
+                    <Button x:Name="BtnTopRs232Open" Content="▶ Portu Aç" Command="{Binding OpenRs232Command}" Style="{StaticResource SuccessBtn}" Visibility="{Binding IsRs232Open, Converter={StaticResource InverseBoolToVis}}" Margin="0,0,4,0"/>
+                    <Button x:Name="BtnTopRs232Close" Content="⏹ Kapat" Command="{Binding CloseRs232Command}" Style="{StaticResource DangerBtn}" Visibility="{Binding IsRs232Open, Converter={StaticResource BoolToVis}}" Margin="0,0,4,0"/>
+                    <Button x:Name="BtnTopRs232AutoBaud" Content="🔍 Oto-Baud Bul" Command="{Binding OpenRs232AutoBaudTabCommand}" Style="{StaticResource PurpleBtn}" Margin="0,0,4,0"/>
+                    <Button x:Name="BtnTopRs232Loopback" Content="🔄 Loopback Test" Command="{Binding RunRs232LoopbackTestCommand}" Style="{StaticResource PrimaryBtn}"/>
+                </StackPanel>
+
+                <!-- ZONE 2 (CENTER): COMPACT BUILT-IN SIMULATOR (VISIBLE IN RS-485 / MODBUS MODE) -->
+                <Border Grid.Column="3" Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="5" Padding="6,3" Margin="0,0,8,0" HorizontalAlignment="Right"
+                        Visibility="{Binding IsRs232Workspace, Converter={StaticResource InverseBoolToVis}}">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock x:Name="LblTopSim" Text="Sim:" Foreground="#94A3B8" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,3,0"/>
                         <TextBox Text="{Binding SimulatorPort}" Width="42" Height="24" Padding="3,2" FontSize="11.5" VerticalContentAlignment="Center" Margin="0,0,4,0" ToolTip="Simulator TCP Port"/>
@@ -329,7 +385,7 @@
                 </Border>
 
                 <!-- ZONE 3 (RIGHT): GCODE2PLC-STYLE THEME / TOPMOST / LANG / HELP MINI BUTTONS -->
-                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="BtnTopThemeLight" Content="☀️" Style="{StaticResource MiniThemeButton}" Width="28" Height="28" Padding="0" Margin="0,0,3,0"
                             Click="BtnThemeLight_Click" ToolTip="Açık Tema / Light Theme"/>
                     <Button x:Name="BtnTopThemeDark" Content="🌙" Style="{StaticResource MiniThemeButton}" Width="28" Height="28" Padding="0" Margin="0,0,3,0"
@@ -339,7 +395,7 @@
                     <Button x:Name="BtnTopLang" Content="TR" Style="{StaticResource MiniThemeButton}" Width="32" Height="28" Padding="0" Margin="0,0,3,0" FontWeight="Bold"
                             Click="BtnToggleLanguage_Click" ToolTip="Dil Değiştir (TR / EN)"/>
                     <Button x:Name="BtnTopHelp" Content="?" Style="{StaticResource MiniThemeButton}" Width="28" Height="28" Padding="0" FontWeight="Bold"
-                            Click="BtnHeaderHelp_Click" ToolTip="Detaylı Yardım &amp; Modbus Adres Yorumlama Kılavuzu (TR / EN)"/>
+                            Click="BtnHeaderHelp_Click" ToolTip="Detaylı Yardım &amp; Modbus / RS-232 Kılavuzu (TR / EN)"/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -379,14 +435,17 @@
             </Grid>
         </Border>
 
-        <!-- ==================== MAIN WORKSPACE TABS ==================== -->
-        <TabControl x:Name="MainWorkspaceTabs"
-                    Margin="8,6,8,6"
-                    Background="{DynamicResource BgWindow}"
-                    BorderBrush="{DynamicResource BorderCard}"
-                    BorderThickness="1"
-                    Padding="4"
-                    SelectedIndex="{Binding SelectedTabIndex}">
+        <!-- ==================== DUAL WORKSPACE CONTAINER (RS-485/MODBUS vs RS-232/SERIAL TEST) ==================== -->
+        <Grid>
+            <!-- ==================== WORKSPACE 1: RS-485 / MODBUS & TCP TABS ==================== -->
+            <TabControl x:Name="MainWorkspaceTabs"
+                        Margin="8,6,8,6"
+                        Background="{DynamicResource BgWindow}"
+                        BorderBrush="{DynamicResource BorderCard}"
+                        BorderThickness="1"
+                        Padding="4"
+                        SelectedIndex="{Binding SelectedTabIndex}"
+                        Visibility="{Binding IsRs232Workspace, Converter={StaticResource InverseBoolToVis}}">
 
             <!-- ==================== TAB 0: BAĞLANTI AYARLARI (NEW FIRST TAB) ==================== -->
             <TabItem x:Name="TabConnection" Header="🔌 Bağlantı">
@@ -1432,7 +1491,7 @@
                                             DockPanel.Dock="Right"
                                             Click="BtnHeaderHelp_Click"/>
                                     <TextBlock x:Name="LblHelpGuideTitle"
-                                               Text="📘 Modbus Finder-Tester — Hızlı Yardım &amp; Modbus Adreslerini Yorumlama Kılavuzu"
+                                               Text="📘 Modbus RS232 Finder &amp; Tester — Hızlı Yardım, Modbus &amp; RS-232 Kılavuzu"
                                                FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextAccent}" VerticalAlignment="Center"/>
                                 </DockPanel>
                                 <TextBlock x:Name="TxtHelpGuideBody" FontFamily="Consolas" FontSize="11.8" Foreground="{DynamicResource TextMain}" TextWrapping="Wrap" LineHeight="19"/>
@@ -1451,5 +1510,606 @@
                 </ScrollViewer>
             </TabItem>
         </TabControl>
+
+        <!-- ==================== WORKSPACE 2: DEDICATED RS-232 / SERIAL TERMINAL & TEST TABS ==================== -->
+        <TabControl x:Name="Rs232WorkspaceTabs"
+                    Margin="8,6,8,6"
+                    Background="{DynamicResource BgWindow}"
+                    BorderBrush="{DynamicResource BorderCard}"
+                    BorderThickness="1"
+                    Padding="4"
+                    SelectedIndex="{Binding SelectedRs232TabIndex}"
+                    Visibility="{Binding IsRs232Workspace, Converter={StaticResource BoolToVis}}">
+
+            <!-- ==================== RS-232 TAB 0: BAĞLANTI, PİN KONTROL & LOOPBACK TESTİ ==================== -->
+            <TabItem x:Name="TabRs232Connection" Header="🔌 RS-232 Bağlantı &amp; Pin Kontrol">
+                <Grid Margin="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="430" MinWidth="200"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="*" MinWidth="220"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- LEFT CARD: RS-232 SERIAL & HARDWARE PIN SETTINGS -->
+                    <Border Grid.Column="0" Style="{StaticResource SubCardBorder}" Padding="14">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock x:Name="LblRs232ConnTitle" Text="🔌 RS-232 Port ve Donanım Pin Ayarları" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,12"/>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblRs232Com" Grid.Column="0" Text="Seri Port (COM):" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableComPorts}" SelectedItem="{Binding Rs232ComPort}" IsEditable="True" Height="27" VerticalContentAlignment="Center" Margin="0,0,5,0"/>
+                                    <Button Grid.Column="2" Content="↻" Command="{Binding RefreshComPortsCommand}" Style="{StaticResource SecondaryBtn}" Padding="8,3"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblRs232Baud" Grid.Column="0" Text="Baud Hızı:" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding BaudRates}" SelectedItem="{Binding Rs232BaudRate}" Height="27" VerticalContentAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblRs232DataBits" Grid.Column="0" Text="Data Bit (8 / 7):" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding DataBitsOptions}" SelectedItem="{Binding Rs232DataBits}" Height="27" VerticalContentAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblRs232Parity" Grid.Column="0" Text="Eşlik (Parity):" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding ParityOptions}" SelectedItem="{Binding Rs232Parity}" Height="27" VerticalContentAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblRs232StopBits" Grid.Column="0" Text="Stop Biti:" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding StopBitsOptions}" SelectedItem="{Binding Rs232StopBits}" Height="27" VerticalContentAlignment="Center"/>
+                                </Grid>
+
+                                <Separator Background="{DynamicResource BorderCard}" Margin="0,4,0,10"/>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblRs232Handshake" Grid.Column="0" Text="Akış Kontrolü:" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding Rs232HandshakeOptions}" SelectedItem="{Binding Rs232Handshake}" Height="27" VerticalContentAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblRs232LineEnd" Grid.Column="0" Text="Satır Sonu (CR/LF):" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding Rs232LineEndingOptions}" SelectedItem="{Binding Rs232LineEnding}" Height="27" VerticalContentAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblRs232Checksum" Grid.Column="0" Text="Otomatik Checksum:" Foreground="{DynamicResource TextMain}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding Rs232ChecksumOptions}" SelectedItem="{Binding Rs232Checksum}" Height="27" VerticalContentAlignment="Center"/>
+                                </Grid>
+
+                                <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="5" Padding="10,8" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock x:Name="LblRs232PinCtrlTitle" Text="⚡ Donanım Çıkış Pinleri (DTR &amp; RTS Besleme / El Sıkışma)" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,6"/>
+                                        <CheckBox x:Name="ChkRs232Dtr" Content="DTR (Data Terminal Ready - DB9 Pin 4) Aktif (+12V)" IsChecked="{Binding Rs232DtrEnable}" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                                        <CheckBox x:Name="ChkRs232Rts" Content="RTS (Request To Send - DB9 Pin 7) Aktif (+12V)" IsChecked="{Binding Rs232RtsEnable}" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Button x:Name="BtnRs232Open" Content="▶ RS-232 Portunu Aç (Dinlemeye Başla)"
+                                        Command="{Binding OpenRs232Command}"
+                                        Style="{StaticResource SuccessBtn}"
+                                        Padding="12,8"
+                                        FontSize="13"
+                                        Margin="0,0,0,8"
+                                        Visibility="{Binding IsRs232Open, Converter={StaticResource InverseBoolToVis}}"/>
+
+                                <Button x:Name="BtnRs232Close" Content="⏹ RS-232 Portunu Kapat"
+                                        Command="{Binding CloseRs232Command}"
+                                        Style="{StaticResource DangerBtn}"
+                                        Padding="12,8"
+                                        FontSize="13"
+                                        Margin="0,0,0,8"
+                                        Visibility="{Binding IsRs232Open, Converter={StaticResource BoolToVis}}"/>
+
+                                <Button x:Name="BtnRs232GoAutoBaud" Content="🔍 RS-232 Otomatik Baud Bulma Sekmesine Geç"
+                                        Command="{Binding OpenRs232AutoBaudTabCommand}"
+                                        Style="{StaticResource PurpleBtn}"
+                                        Padding="10,7"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+
+                    <!-- Resizable Vertical Splitter -->
+                    <GridSplitter Grid.Column="1" Style="{StaticResource VerticalSplitterStyle}"/>
+
+                    <!-- RIGHT COLUMN: LIVE PIN STATUS LEDS, LOOPBACK TESTER & DB9 WIRING GUIDE -->
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <!-- CARD 1: LIVE RS-232 PIN STATUS LEDS -->
+                            <Border Style="{StaticResource SubCardBorder}" Padding="14" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblRs232LivePinsTitle" Text="💡 Canlı RS-232 Hat / Pin Durum Göstergeleri (DB9)" FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,10"/>
+                                    <UniformGrid Columns="5">
+                                        <Border CornerRadius="5" Padding="8,6" Margin="0,0,6,0" BorderThickness="1">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#1E293B"/>
+                                                    <Setter Property="BorderBrush" Value="#475569"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Rs232CtsHolding}" Value="True">
+                                                            <Setter Property="Background" Value="#064E3B"/>
+                                                            <Setter Property="BorderBrush" Value="#10B981"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock Text="CTS (Pin 8)" Foreground="White" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="Clear To Send" Foreground="#CBD5E1" FontSize="10" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border CornerRadius="5" Padding="8,6" Margin="0,0,6,0" BorderThickness="1">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#1E293B"/>
+                                                    <Setter Property="BorderBrush" Value="#475569"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Rs232DsrHolding}" Value="True">
+                                                            <Setter Property="Background" Value="#064E3B"/>
+                                                            <Setter Property="BorderBrush" Value="#10B981"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock Text="DSR (Pin 6)" Foreground="White" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="Data Set Ready" Foreground="#CBD5E1" FontSize="10" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border CornerRadius="5" Padding="8,6" Margin="0,0,6,0" BorderThickness="1">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#1E293B"/>
+                                                    <Setter Property="BorderBrush" Value="#475569"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Rs232CdHolding}" Value="True">
+                                                            <Setter Property="Background" Value="#064E3B"/>
+                                                            <Setter Property="BorderBrush" Value="#10B981"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock Text="CD (Pin 1)" Foreground="White" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="Carrier Detect" Foreground="#CBD5E1" FontSize="10" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border CornerRadius="5" Padding="8,6" Margin="0,0,6,0" BorderThickness="1">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#1E293B"/>
+                                                    <Setter Property="BorderBrush" Value="#475569"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Rs232DtrEnable}" Value="True">
+                                                            <Setter Property="Background" Value="#1E3A8A"/>
+                                                            <Setter Property="BorderBrush" Value="#38BDF8"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock Text="DTR (Pin 4)" Foreground="White" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="Output (+12V)" Foreground="#CBD5E1" FontSize="10" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border CornerRadius="5" Padding="8,6" BorderThickness="1">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#1E293B"/>
+                                                    <Setter Property="BorderBrush" Value="#475569"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Rs232RtsEnable}" Value="True">
+                                                            <Setter Property="Background" Value="#1E3A8A"/>
+                                                            <Setter Property="BorderBrush" Value="#38BDF8"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock Text="RTS (Pin 7)" Foreground="White" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="Output (+12V)" Foreground="#CBD5E1" FontSize="10" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- CARD 2: RS-232 CABLE & CONVERTER LOOPBACK TESTER -->
+                            <Border Style="{StaticResource SubCardBorder}" Padding="14" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblRs232LoopbackTitle" Text="🔄 RS-232 Kablo ve USB-Seri Dönüştürücü Sağlamlık Testi (Loopback)" FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,6"/>
+                                    <TextBlock x:Name="LblRs232LoopbackDesc"
+                                               Text="USB-RS232 dönüştürücünüzün veya DB9 uzatma kablonuzun sağlam olup olmadığını test etmek için DB9 ucunda Pin 2 (RXD) ile Pin 3 (TXD) pinlerini bir tel veya cımbızla kısa devre edin ve aşağıdaki butona tıklayın:"
+                                               Foreground="{DynamicResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"/>
+
+                                    <Button x:Name="BtnRs232RunLoopback" Content="🔄 Loopback Donanım Testini Çalıştır (Pin 2 RX ↔ Pin 3 TX)"
+                                            Command="{Binding RunRs232LoopbackTestCommand}"
+                                            Style="{StaticResource PrimaryBtn}"
+                                            Padding="12,7"
+                                            HorizontalAlignment="Left"
+                                            Margin="0,0,0,10"/>
+
+                                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="5" Padding="10,8">
+                                        <TextBlock Text="{Binding Rs232LoopbackResultText}" FontFamily="Consolas" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}" TextWrapping="Wrap"/>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- CARD 3: RS-232 DB9 PINOUT & NULL-MODEM WIRING REFERENCE -->
+                            <Border Style="{StaticResource SubCardBorder}" Padding="14">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblRs232PinoutTitle" Text="📌 RS-232 DB9 Pin Dizilimi ve Düz vs Çapraz (Null-Modem) Kablo Rehberi" FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,8"/>
+                                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="5" Padding="10,8">
+                                        <TextBlock x:Name="TxtRs232WiringGuide" FontFamily="Consolas" FontSize="11.8" Foreground="{DynamicResource TextMain}" LineHeight="19" TextWrapping="Wrap">
+                                            • DB9 STANDART PİN DİZİLİMİ (PC / DTE Erkek Konnektör):&#x0a;
+                                              Pin 1: CD  (Carrier Detect - Giriş)    |  Pin 2: RXD (Receive Data - Veri Alma Girişi)&#x0a;
+                                              Pin 3: TXD (Transmit Data - Gönderim)  |  Pin 4: DTR (Data Terminal Ready - Çıkış +12V)&#x0a;
+                                              Pin 5: GND (Sinyal Toprağı / Ortak)    |  Pin 6: DSR (Data Set Ready - Giriş)&#x0a;
+                                              Pin 7: RTS (Request To Send - Çıkış)   |  Pin 8: CTS (Clear To Send - Giriş)&#x0a;&#x0a;
+                                            • ÇAPRAZ KABLO (NULL-MODEM — İki DTE Cihaz / PC ↔ Terazi / PLC Bağlantısı):&#x0a;
+                                              PC Pin 2 (RXD) &lt;---&gt; Cihaz Pin 3 (TXD)   |   PC Pin 3 (TXD) &lt;---&gt; Cihaz Pin 2 (RXD)&#x0a;
+                                              PC Pin 5 (GND) &lt;---&gt; Cihaz Pin 5 (GND)   |   (El sıkışma varsa: 7&lt;-&gt;8 ve 4&lt;-&gt;6 çaprazlanır)
+                                        </TextBlock>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- ==================== RS-232 TAB 1: SERBEST TERMİNAL, KOMUT & CANLI VERİ AYIKLAYICI ==================== -->
+            <TabItem x:Name="TabRs232Terminal" Header="🖥️ RS-232 Serbest Terminal &amp; Canlı Veri">
+                <Grid Margin="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="260"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="340" MinWidth="200"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- LEFT COLUMN: TERMINAL COMMAND BAR, PRESETS & PACKET TABLE -->
+                    <DockPanel Grid.Column="0">
+                        <!-- Top Command Sender Bar -->
+                        <Border DockPanel.Dock="Top" Style="{StaticResource SubCardBorder}" Padding="10,8" Margin="0,0,0,6">
+                            <StackPanel>
+                                <WrapPanel VerticalAlignment="Center" Margin="0,0,0,6">
+                                    <TextBlock x:Name="LblRs232CmdInput" Text="Komut / Veri:" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBox Text="{Binding Rs232SendText, UpdateSourceTrigger=PropertyChanged}" Width="210" Height="26" Padding="5,2" FontFamily="Consolas" VerticalContentAlignment="Center" Margin="0,0,6,0"/>
+                                    <CheckBox x:Name="ChkRs232HexMode" Content="HEX Modu (Örn: 02 30 31 03)" IsChecked="{Binding Rs232SendAsHex}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <Button x:Name="BtnRs232Send" Content="📤 Gönder" Command="{Binding SendRs232Command}" Style="{StaticResource PrimaryBtn}" Padding="12,4" Margin="0,0,10,0"/>
+
+                                    <CheckBox x:Name="ChkRs232AutoSend" Content="Periyodik Gönder (ms):" IsChecked="{Binding Rs232AutoSendEnabled}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                    <TextBox Text="{Binding Rs232AutoSendIntervalMs}" Width="52" Height="25" Padding="3,2" VerticalContentAlignment="Center" Margin="0,0,10,0"/>
+
+                                    <Button x:Name="BtnRs232StartMonitor"
+                                            Content="▶ Başlat"
+                                            Command="{Binding StartRs232MonitoringCommand}"
+                                            Style="{StaticResource SuccessBtn}"
+                                            Padding="12,4"
+                                            Margin="0,0,5,0"
+                                            Visibility="{Binding IsRs232MonitoringActive, Converter={StaticResource InverseBoolToVis}}"/>
+                                    <Button x:Name="BtnRs232StopMonitor"
+                                            Content="⏹ Durdur"
+                                            Command="{Binding StopRs232MonitoringCommand}"
+                                            Style="{StaticResource DangerBtn}"
+                                            Padding="12,4"
+                                            Margin="0,0,5,0"
+                                            Visibility="{Binding IsRs232MonitoringActive, Converter={StaticResource BoolToVis}}"/>
+                                    <Button x:Name="BtnRs232Clear" Content="🗑 Temizle" Command="{Binding ClearRs232TerminalCommand}" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnRs232Export" Content="💾 CSV/TXT" Click="ExportRs232_Click" Style="{StaticResource SecondaryBtn}"/>
+                                </WrapPanel>
+
+                                <!-- Quick Industrial RS-232 Command Presets -->
+                                <WrapPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="LblRs232Presets" Text="Hızlı Komutlar:" Foreground="{DynamicResource TextMuted}" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <Button Content="READ?" Command="{Binding SendRs232PresetCommand}" CommandParameter="READ?" Style="{StaticResource SecondaryBtn}" Padding="7,2" Margin="0,0,4,0"/>
+                                    <Button Content="TARE (Dara)" Command="{Binding SendRs232PresetCommand}" CommandParameter="TARE" Style="{StaticResource SecondaryBtn}" Padding="7,2" Margin="0,0,4,0"/>
+                                    <Button Content="ZERO (Sıfır)" Command="{Binding SendRs232PresetCommand}" CommandParameter="ZERO" Style="{StaticResource SecondaryBtn}" Padding="7,2" Margin="0,0,4,0"/>
+                                    <Button Content="PRINT" Command="{Binding SendRs232PresetCommand}" CommandParameter="PRINT" Style="{StaticResource SecondaryBtn}" Padding="7,2" Margin="0,0,4,0"/>
+                                    <Button Content="SI (Sürekli Tartım)" Command="{Binding SendRs232PresetCommand}" CommandParameter="SI" Style="{StaticResource SecondaryBtn}" Padding="7,2" Margin="0,0,4,0"/>
+                                    <Button Content="*IDN? (SCPI Kimlik)" Command="{Binding SendRs232PresetCommand}" CommandParameter="*IDN?" Style="{StaticResource SecondaryBtn}" Padding="7,2" Margin="0,0,4,0"/>
+                                    <Button Content="@00RD0000000157* (Omron HostLink)" Command="{Binding SendRs232PresetCommand}" CommandParameter="@00RD0000000157*" Style="{StaticResource SecondaryBtn}" Padding="7,2"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Live RS-232 RX/TX Frame Grid -->
+                        <DataGrid ItemsSource="{Binding Rs232Frames}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  FontFamily="Consolas">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn x:Name="ColRs232Time" Header="Zaman" Binding="{Binding TimestampFormatted}" Width="95"/>
+                                <DataGridTemplateColumn x:Name="ColRs232Dir" Header="Yön" Width="52">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{Binding Direction, Converter={StaticResource DirBrush}}" CornerRadius="3" Padding="5,1" HorizontalAlignment="Center">
+                                                <TextBlock Text="{Binding DirectionText}" Foreground="White" FontWeight="Bold"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn x:Name="ColRs232Len" Header="Bayt" Binding="{Binding ByteCount}" Width="46"/>
+                                <DataGridTextColumn x:Name="ColRs232Ascii" Header="Gelen / Giden ASCII Metin" Binding="{Binding AsciiText}" Width="230" FontWeight="SemiBold"/>
+                                <DataGridTextColumn x:Name="ColRs232Hex" Header="Ham HEX" Binding="{Binding HexText}" Width="*"/>
+                                <DataGridTextColumn x:Name="ColRs232Num" Header="Ayıklanan Değer" Binding="{Binding ExtractedNumberDisplay}" Width="125" FontWeight="Bold"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+
+                    <!-- Resizable Vertical Splitter -->
+                    <GridSplitter Grid.Column="1" Style="{StaticResource VerticalSplitterStyle}"/>
+
+                    <!-- RIGHT COLUMN: LIVE EXTRACTED VALUE DISPLAY (SCALES / SENSORS / BARCODE) -->
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Border Style="{StaticResource SubCardBorder}" Padding="12" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblRs232LiveValueTitle" Text="⚖️ Canlı Ayıklanan Sayısal Değer (Terazi / Sensör)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,8"/>
+
+                                    <Border Background="#0F172A" BorderBrush="#0284C7" BorderThickness="1.5" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <TextBlock x:Name="LblRs232ExtractedCaption" Text="AYIKLANAN ÖLÇÜM DEĞERİ:" Foreground="#94A3B8" FontSize="10.5" FontWeight="Bold"/>
+                                            <TextBlock Text="{Binding Rs232LastNumericDisplay}" Foreground="#38BDF8" FontFamily="Consolas" FontSize="24" FontWeight="Bold" Margin="0,2,0,4"/>
+                                            <TextBlock Text="{Binding Rs232MinMaxDisplay}" Foreground="#E2E8F0" FontFamily="Consolas" FontSize="11.5"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="5" Padding="8,6" Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <TextBlock x:Name="LblRs232LastLineCaption" Text="Son Gelen Ham ASCII Satırı:" Foreground="{DynamicResource TextMuted}" FontSize="11" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Rs232LastAsciiLine}" FontFamily="Consolas" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource TextMain}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <UniformGrid Columns="2" Margin="0,0,0,10">
+                                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="4" Padding="8,5" Margin="0,0,4,0">
+                                            <StackPanel>
+                                                <TextBlock Text="RX (Alınan)" Foreground="{DynamicResource TextMuted}" FontSize="10.5"/>
+                                                <TextBlock Text="{Binding Rs232RxCount}" FontWeight="Bold" FontSize="14" Foreground="#10B981"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="4" Padding="8,5" Margin="4,0,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="TX (Gönderilen)" Foreground="{DynamicResource TextMuted}" FontSize="10.5"/>
+                                                <TextBlock Text="{Binding Rs232TxCount}" FontWeight="Bold" FontSize="14" Foreground="#38BDF8"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </UniformGrid>
+
+                                    <CheckBox x:Name="ChkRs232PlotToTrend"
+                                              Content="📈 Ayıklanan sayısal değerleri Trend Grafiğine aktar"
+                                              IsChecked="{Binding Rs232PlotToTrend}"
+                                              FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SubCardBorder}" Padding="12">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblRs232StreamInfoTitle" Text="ℹ️ Sürekli Veri Basan (Streaming) Cihazlar" FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,6"/>
+                                    <TextBlock x:Name="TxtRs232StreamInfo"
+                                               Text="• Endüstriyel teraziler (örn. 'ST,GS,+0024.50 kg\r\n'), lazer mesafe sensörleri ('D=125.4mm'), barkod okuyucular ve sıcaklık transmitterleri RS-232 portu açıldığı anda otomatik dinlenir.&#x0a;• Gelen her satırın içindeki sayısal değer ve birim otomatik ayıklanarak yukarıdaki dijital ekranda gösterilir."
+                                               Foreground="{DynamicResource TextMain}" FontSize="11.5" LineHeight="18" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- ==================== RS-232 TAB 2: OTOMATİK BAUD & ÇERÇEVE BULUCU ==================== -->
+            <TabItem x:Name="TabRs232AutoBaud" Header="🔍 RS-232 Otomatik Baud Bulucu">
+                <Grid Margin="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="365" MinWidth="200"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="*" MinWidth="220"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- LEFT COLUMN: RS-232 AUTO-BAUD SCAN SETTINGS -->
+                    <Border Grid.Column="0" Style="{StaticResource SubCardBorder}" Padding="12">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                <Button x:Name="BtnStartRs232AutoBaud" Content="▶ RS-232 Baud Taramasını Başlat"
+                                        Command="{Binding StartRs232AutoBaudCommand}"
+                                        Style="{StaticResource SuccessBtn}"
+                                        Padding="12,7"
+                                        FontSize="13"
+                                        Visibility="{Binding IsDiscoveringRs232Baud, Converter={StaticResource InverseBoolToVis}}"/>
+                                <Button x:Name="BtnCancelRs232AutoBaud" Content="⏹ Taramayı Durdur"
+                                        Command="{Binding CancelRs232AutoBaudCommand}"
+                                        Style="{StaticResource DangerBtn}"
+                                        Padding="12,7"
+                                        FontSize="13"
+                                        Visibility="{Binding IsDiscoveringRs232Baud, Converter={StaticResource BoolToVis}}"/>
+
+                                <ProgressBar Value="{Binding Rs232AutoBaudProgressPercent}" Maximum="100" Height="9" Margin="0,8,0,4"/>
+                                <TextBlock Text="{Binding Rs232AutoBaudProgressText}" Foreground="{DynamicResource TextMain}" FontSize="11.5" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblRs232AutoBaudTitle" Text="⚙️ RS-232 Otomatik Baud Arama Ayarları" FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,10"/>
+
+                                    <TextBlock x:Name="LblRs232ScanMode" Text="Arama Yöntemi:" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                    <ComboBox ItemsSource="{Binding Rs232AutoBaudModes}" SelectedItem="{Binding SelectedRs232AutoBaudMode}" Height="26" VerticalContentAlignment="Center" Margin="0,0,0,8"/>
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="COM Port:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding DiscoveryComPortOptions}" SelectedItem="{Binding SelectedDiscoveryComPort}" Height="25" VerticalContentAlignment="Center" Margin="0,0,4,0"/>
+                                        <Button Grid.Column="2" Content="↻" Command="{Binding RefreshComPortsCommand}" Style="{StaticResource SecondaryBtn}" Padding="7,2"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblRs232ProbeCmd" Grid.Column="0" Text="Sorgu Komutu:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" Text="{Binding Rs232ProbeCommandText}" Height="25" Padding="4,2" FontFamily="Consolas" VerticalContentAlignment="Center" Margin="0,0,6,0"/>
+                                        <CheckBox Grid.Column="2" Content="HEX" IsChecked="{Binding Rs232ProbeIsHex}" VerticalAlignment="Center"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblRs232ListenWin" Grid.Column="0" Text="Dinleme Süresi:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" Text="{Binding Rs232ListenWindowMs}" Height="25" Padding="4,2" VerticalContentAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="ms / adım" Foreground="{DynamicResource TextMuted}" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                    </Grid>
+
+                                    <!-- Individual Baud Rates Selection -->
+                                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,0,7">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,5">
+                                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                                    <Button Content="Tümü" Command="{Binding Rs232SelectAllBaudsCommand}" Style="{StaticResource SecondaryBtn}" Padding="6,1" FontSize="10.5" Margin="0,0,3,0"/>
+                                                    <Button Content="Yaygın" Command="{Binding Rs232SelectCommonBaudsCommand}" Style="{StaticResource SecondaryBtn}" Padding="6,1" FontSize="10.5"/>
+                                                </StackPanel>
+                                                <TextBlock Text="Baud Hızları:" FontWeight="SemiBold" Foreground="{DynamicResource TextAccent}" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                            <UniformGrid Columns="4">
+                                                <CheckBox Content="1200" IsChecked="{Binding Rs232ScanBaud1200}" Margin="0,2,4,2"/>
+                                                <CheckBox Content="2400" IsChecked="{Binding Rs232ScanBaud2400}" Margin="0,2,4,2"/>
+                                                <CheckBox Content="4800" IsChecked="{Binding Rs232ScanBaud4800}" Margin="0,2,4,2"/>
+                                                <CheckBox Content="9600" IsChecked="{Binding Rs232ScanBaud9600}" FontWeight="SemiBold" Margin="0,2,0,2"/>
+                                                <CheckBox Content="19200" IsChecked="{Binding Rs232ScanBaud19200}" FontWeight="SemiBold" Margin="0,2,4,2"/>
+                                                <CheckBox Content="38400" IsChecked="{Binding Rs232ScanBaud38400}" FontWeight="SemiBold" Margin="0,2,4,2"/>
+                                                <CheckBox Content="57600" IsChecked="{Binding Rs232ScanBaud57600}" Margin="0,2,4,2"/>
+                                                <CheckBox Content="115200" IsChecked="{Binding Rs232ScanBaud115200}" FontWeight="SemiBold" Margin="0,2,0,2"/>
+                                            </UniformGrid>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Individual Framing Options -->
+                                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,5">
+                                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                                    <Button Content="Tümü" Command="{Binding Rs232SelectAllFramingsCommand}" Style="{StaticResource SecondaryBtn}" Padding="6,1" FontSize="10.5" Margin="0,0,3,0"/>
+                                                    <Button Content="Standart" Command="{Binding Rs232SelectStandardFramingsCommand}" Style="{StaticResource SecondaryBtn}" Padding="6,1" FontSize="10.5"/>
+                                                </StackPanel>
+                                                <TextBlock Text="Çerçeve Seçenekleri (Data / Parity / Stop):" FontWeight="SemiBold" Foreground="{DynamicResource TextAccent}" VerticalAlignment="Center"/>
+                                            </DockPanel>
+
+                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,4">
+                                                <TextBlock Text="Data Bit:" Width="75" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <CheckBox Content="8 Bit" IsChecked="{Binding Rs232ScanDataBits8}" FontWeight="SemiBold" Margin="0,0,14,0"/>
+                                                <CheckBox Content="7 Bit" IsChecked="{Binding Rs232ScanDataBits7}"/>
+                                            </StackPanel>
+
+                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,4">
+                                                <TextBlock Text="Parity:" Width="75" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <CheckBox Content="None" IsChecked="{Binding Rs232ScanParityNone}" FontWeight="SemiBold" Margin="0,0,12,0"/>
+                                                <CheckBox Content="Even" IsChecked="{Binding Rs232ScanParityEven}" FontWeight="SemiBold" Margin="0,0,12,0"/>
+                                                <CheckBox Content="Odd" IsChecked="{Binding Rs232ScanParityOdd}"/>
+                                            </StackPanel>
+
+                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                <TextBlock Text="Stop Bit:" Width="75" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <CheckBox Content="1 Bit" IsChecked="{Binding Rs232ScanStopBits1}" FontWeight="SemiBold" Margin="0,0,14,0"/>
+                                                <CheckBox Content="2 Bit" IsChecked="{Binding Rs232ScanStopBits2}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <CheckBox x:Name="ChkRs232StopFirst" Content="İlk yüksek uyumlu (%80+) eşleşmede dur"
+                                              IsChecked="{Binding Rs232StopOnFirstMatch}"
+                                              FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Resizable Vertical Splitter -->
+                    <GridSplitter Grid.Column="1" Style="{StaticResource VerticalSplitterStyle}"/>
+
+                    <!-- RIGHT COLUMN: DISCOVERED RS-232 CONFIGURATIONS -->
+                    <Border Grid.Column="2" Style="{StaticResource SubCardBorder}" Padding="10">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <Border Background="#0D9488" CornerRadius="4" Padding="8,2" DockPanel.Dock="Right">
+                                    <TextBlock Text="{Binding Rs232DiscoveredCandidates.Count}" Foreground="White" FontWeight="Bold" FontSize="12"/>
+                                </Border>
+                                <TextBlock x:Name="LblRs232FoundTitle" Text="📡 Algılanan RS-232 Baud ve Çerçeve Sonuçları" FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextAccent}" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <DataGrid ItemsSource="{Binding Rs232DiscoveredCandidates}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      FontFamily="Consolas">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Port" Binding="{Binding PortName}" Width="75" FontWeight="Bold"/>
+                                    <DataGridTextColumn Header="Çerçeve (Baud/Bit)" Binding="{Binding FramingDisplay}" Width="125" FontWeight="SemiBold"/>
+                                    <DataGridTextColumn Header="ASCII Uyum (%)" Binding="{Binding ConfidencePercent, StringFormat='%{0}'}" Width="105" FontWeight="Bold"/>
+                                    <DataGridTextColumn Header="Örnek Gelen ASCII Veri" Binding="{Binding SampleAscii}" Width="210"/>
+                                    <DataGridTextColumn Header="Örnek Ham HEX" Binding="{Binding SampleHex}" Width="*"/>
+                                    <DataGridTemplateColumn Header="İşlem" Width="125">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="⚡ Portu Aç"
+                                                        Command="{Binding DataContext.ConnectToRs232CandidateCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                        CommandParameter="{Binding}"
+                                                        Style="{StaticResource SuccessBtn}"
+                                                        Padding="8,2"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+        </TabControl>
+        </Grid>
     </DockPanel>
 </Window>

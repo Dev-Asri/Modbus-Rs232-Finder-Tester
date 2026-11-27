@@ -67,28 +67,28 @@ public partial class HelpWindow : Window
         bool isEn = _lang == "en";
 
         Title = isEn
-            ? "Modbus Finder-Tester — Help, Modbus Address Interpretation & Device Guide | asriakdeniz@gmail.com - www.asriakdeniz.com"
-            : "Modbus Finder-Tester — Yardım, Modbus Adres Yorumlama & Cihaz Kılavuzu | asriakdeniz@gmail.com - www.asriakdeniz.com";
+            ? "Modbus RS232 Finder & Tester — Help, Modbus & RS-232 Reference Guide | asriakdeniz@gmail.com - www.asriakdeniz.com"
+            : "Modbus RS232 Finder & Tester — Yardım, Modbus & RS-232 Kılavuzu | asriakdeniz@gmail.com - www.asriakdeniz.com";
 
         if (TxtHeaderTitle != null)
         {
             TxtHeaderTitle.Text = isEn
-                ? "Modbus Finder-Tester — User Guide & Modbus Address Interpretation Manual"
-                : "Modbus Finder-Tester — Kullanım Kılavuzu & Modbus Adres Yorumlama Rehberi";
+                ? "Modbus RS232 Finder & Tester — User Guide, Modbus & RS-232 Reference Manual"
+                : "Modbus RS232 Finder & Tester — Kullanım Kılavuzu, Modbus & RS-232 Rehberi";
         }
 
         if (TxtHeaderSubtitle != null)
         {
             TxtHeaderSubtitle.Text = isEn
-                ? "0-Based / 1-Based (40001) Address Conversion, Hex (0xXXXX), Endianness (ABCD/CDAB), Function Codes & RS-485 Pinouts • asriakdeniz@gmail.com - www.asriakdeniz.com"
-                : "0-Tabanlı / 1-Tabanlı (40001) Adres Dönüşümü, Hex (0xXXXX), Endianness (ABCD/CDAB), Fonksiyon Kodları ve RS-485 Pinleri • asriakdeniz@gmail.com - www.asriakdeniz.com";
+                ? "RS-485/Modbus (0-Based/40001, Hex, Endianness ABCD/CDAB) & RS-232 (DB9 Pinout, Null-Modem, DTR/RTS, Loopback, Auto-Baud) • asriakdeniz@gmail.com - www.asriakdeniz.com"
+                : "RS-485/Modbus (0-Tabanlı/40001, Hex, Endianness ABCD/CDAB) & RS-232 (DB9 Pinleri, Null-Modem, DTR/RTS, Loopback, Oto-Baud) • asriakdeniz@gmail.com - www.asriakdeniz.com";
         }
 
         if (TxtFooterInfo != null)
         {
             TxtFooterInfo.Text = isEn
-                ? "Modbus Finder-Tester • asriakdeniz@gmail.com - www.asriakdeniz.com • Industrial Modbus Client & Diagnostics Suite"
-                : "Modbus Finder-Tester • asriakdeniz@gmail.com - www.asriakdeniz.com • Endüstriyel Modbus İstemci & Tanılama Merkezi";
+                ? "Modbus RS232 Finder & Tester • asriakdeniz@gmail.com - www.asriakdeniz.com • Industrial Modbus & RS-232 Diagnostics Suite"
+                : "Modbus RS232 Finder & Tester • asriakdeniz@gmail.com - www.asriakdeniz.com • Endüstriyel Modbus & RS-232 Tanılama Merkezi";
         }
 
         if (BtnClose != null)

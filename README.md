@@ -1,56 +1,58 @@
-# ⚡ Modbus Finder-Tester
+# ⚡ Modbus RS232 Finder & Tester
 
-**Endüstriyel Modbus İstemci, Otomatik Cihaz Bulucu, Protokol Analizörü, Simülatör ve Canlı İzleme Platformu**  
-**Industrial Modbus Client, Auto Device Finder, Protocol Analyzer, Simulator & Live Telemetry Suite**
+**Endüstriyel Modbus (RS-485 / TCP) & RS-232 Seri Test, Otomatik Cihaz/Baud Bulucu, Protokol Analizörü ve Canlı İzleme Platformu**  
+**Industrial Modbus (RS-485 / TCP) & RS-232 Serial Tester, Auto Device/Baud Finder, Protocol Analyzer & Live Telemetry Suite**
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64%20(WPF%20%2F%20.NET%208)-0284C7)](#)
+[![Dual Workspace](https://img.shields.io/badge/Modlar%20%2F%20Workspaces-⚡%20RS--485%20Modbus%20%7C%20🖥️%20RS--232%20Serial-EA580C)](#)
 [![Language Support](https://img.shields.io/badge/Dil%20%2F%20Language-🇹🇷%20Türkçe%20%7C%20🇬🇧%20English-16A34A)](#)
 [![Single File EXE](https://img.shields.io/badge/Dağıtım%20%2F%20Deployment-Tek%20Dosya%20Portable%20.EXE-7C3AED)](https://github.com/Dev-Asri/Modbus-Finder-Tester/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B)](LICENSE)
 
 > **Geliştirici / Developer:** Asri Akdeniz  
 > **İletişim / Contact:** `asriakdeniz@gmail.com` • [www.asriakdeniz.com](https://www.asriakdeniz.com)  
-> **Dil Desteği / Language Support:** 🇹🇷 **Türkçe** & 🇬🇧 **English** (Arayüz, durum mesajları ve detaylı Modbus yardım kılavuzu anlık çift dilli / Instant bilingual UI, status messages, and detailed Modbus reference manual)
+> **Dil Desteği / Language Support:** 🇹🇷 **Türkçe** & 🇬🇧 **English** (Arayüz, durum mesajları, Modbus adres yorumlama ve RS-232 DB9 bağlantı kılavuzu anlık çift dilli / Instant bilingual UI, status messages, Modbus address interpretation, and RS-232 DB9 wiring manual)
 
 ---
 
 ## 🌍 İçindekiler / Table of Contents
 1. [🇹🇷 Türkçe — Genel Bakış ve Tüm Özellikler](#-türkçe--genel-bakış-ve-tüm-özellikler)
-   - [Öne Çıkan Özellikler](#-öne-çıkan-özellikler)
-   - [Hazır Endüstriyel Cihaz Profilleri (1.766+ Register & RS-485 Bağlantı Şemaları)](#-hazır-endüstriyel-cihaz-profilleri-1766-register--rs-485-bağlantı-şemaları)
-   - [Sekme ve Modül Detayları](#-sekme-ve-modül-detayları)
+   - [İzole Çift Çalışma Alanı: RS-485/Modbus (Mavi) vs RS-232/Seri Test (Turuncu)](#-izole-çift-çalışma-alanı-rs-485modbus-mavi-vs-rs-232seri-test-turuncu)
+   - [Bölüm 1: ⚡ RS-485 / Modbus & TCP Çalışma Alanı ve 8 Hazır Cihaz Profili](#-bölüm-1--rs-485--modbus--tcp-çalışma-alanı-ve-8-hazır-cihaz-profili)
+   - [Bölüm 2: 🖥️ RS-232 / Seri Test Çalışma Alanı (Detaylı Özellikler)](#-bölüm-2-️-rs-232--seri-test-çalışma-alanı-detaylı-özellikler)
    - [Kurulumsuz Tek Dosya (.EXE) Kullanımı ve Derleme](#-kurulumsuz-tek-dosya-exe-kullanımı-ve-derleme)
 2. [🇬🇧 English — Overview & Detailed Feature Guide](#-english--overview--detailed-feature-guide)
-   - [Key Highlights](#-key-highlights)
-   - [Built-in Industrial Device Profiles (1,766+ Mapped Registers & RS-485 Wiring Guides)](#-built-in-industrial-device-profiles-1766-mapped-registers--rs-485-wiring-guides)
-   - [Workspace Tabs & Modules](#-workspace-tabs--modules)
+   - [Isolated Dual Workspaces: RS-485/Modbus (Blue) vs RS-232/Serial Test (Orange)](#-isolated-dual-workspaces-rs-485modbus-blue-vs-rs-232serial-test-orange)
+   - [Part 1: ⚡ RS-485 / Modbus & TCP Workspace & 8 Built-in Industrial Profiles](#-part-1--rs-485--modbus--tcp-workspace--8-built-in-industrial-profiles)
+   - [Part 2: 🖥️ RS-232 / Serial Test Workspace (Detailed Features)](#-part-2-️-rs-232--serial-test-workspace-detailed-features)
    - [Portable Single-File (.EXE) Usage & Building from Source](#-portable-single-file-exe-usage--building-from-source)
 
 ---
 
 # 🇹🇷 Türkçe — Genel Bakış ve Tüm Özellikler
 
-**Modbus Finder-Tester**; sahadaki **Modbus RTU**, **Modbus ASCII**, **Modbus TCP** ve **Modbus RTU-over-TCP** cihazlarına bağlanmak, **haberleşme parametreleri (Baud hızı, Data biti, Parity, Stop biti, Slave ID veya IP/Port) bilinmeyen cihazları otomatik tarayarak bulmak**, hazır endüstriyel cihaz profilleriyle canlı veri izlemek/yazmak, **32-bit/64-bit Endianness (`ABCD`, `CDAB`, `BADC`, `DCBA`)** karmaşasını çözmek ve ham Hex paket trafiğini analiz etmek için geliştirilmiş kapsamlı bir mühendislik yazılımıdır.
+**Modbus RS232 Finder & Tester**; endüstriyel otomasyon sahasında ihtiyaç duyulan **RS-485 / Modbus (RTU, ASCII, TCP, RTU-over-TCP)** ile **RS-232 Seri Haberleşme (Terazi, Barkod/RFID Okuyucu, Lazer Sensör, Özel ASCII/HEX Protokol)** araçlarını **birbirine hiç karıştırmadan** tek bir taşınabilir (`.EXE`) programda birleştiren kapsamlı bir mühendislik yazılımıdır.
 
-### ✨ Öne Çıkan Özellikler
+### 🔀 İzole Çift Çalışma Alanı: RS-485/Modbus (Mavi) vs RS-232/Seri Test (Turuncu)
 
-- **🇹🇷 / 🇬🇧 Tam Çift Dilli (Türkçe ve İngilizce) Arayüz & Yardım Sistemi:**
-  - Üst bardaki **`TR / EN`** butonu veya **`🎨 Tema-Dil-Yardım`** sekmesi üzerinden tüm arayüz, tablolar, hata/durum mesajları ve detaylı Modbus adres yorumlama kılavuzu yeniden başlatmaya gerek kalmadan **Türkçe** ve **English** arasında anında değiştirilebilir.
-- **☀️ Açık / 🌙 Koyu Tema & 📌 Her Zaman Üstte (Always-on-Top):**
-  - Saha bilgisayarlarında ve pano başında yüksek okunabilirlik sağlayan **Açık (`☀️`)** ve **Koyu (`🌙`)** tema desteği.
-  - **`📌 Üstte`** butonu ile PLC/SCADA yazılımlarıyla çalışırken pencereyi her zaman en üstte tutabilme.
-- **📦 Kurulumsuz Tek Dosya (`Modbus Finder-Tester.exe`):**
-  - Tüm `.NET 8`, `WPF`, `ScottPlot/SkiaSharp`, `SQLite` kütüphaneleri ve **8 hazır endüstriyel cihaz profili** tek bir `.exe` dosyası içine gömülüdür. Bilgisayarda `.NET` kurulu olmasa bile tek `.exe` dosyasını kopyalayıp doğrudan çalıştırabilirsiniz.
-- **💾 Tüm Ayarları Otomatik Hatırlama (`user_settings.json`):**
-  - Seçilen bağlantı tipi, COM port, Baud hızı, Data Bit (`8`/`7`), Parity, Stop Biti, Slave ID, aktif cihaz profili, tarama onay kutuları, adres görünümü (`0-Tabanlı` / `1-Tabanlı 40001`), aktif sekme, tema ve dil tercihleri otomatik kaydedilir; bir sonraki açılışta aynı ayarlarla açılır.
-- **↔️ Fare ile Genişletilip Daraltılabilen Dikey Bölümler (`GridSplitter`):**
-  - Tüm sekmelerdeki dikey paneller arasına yerleştirilen etkileşimli ayırıcılar sayesinde her bölüm fare ile istenildiği gibi daraltılıp genişletilebilir.
+Sol üst köşedeki iki büyük mod geçiş butonu ile iki ayrı çalışma alanı arasında anında geçiş yapılır:
+1. **`🟢 ⚡ RS-485 / MODBUS` (Canlı Elektrik Mavisi Mod):**
+   - Seçildiğinde üst bar mavi vurgu şeridiyle aydınlanır, Modbus bağlantı özeti (`COM4, Rtu, 9600, 8, 1, E` veya `127.0.0.1:5502, Tcp`), Dahili Modbus TCP Simülatörü ve **8 Modbus sekmesi** aktif olur.
+2. **`🟢 🖥️ RS-232 / SERİ TEST` (Canlı Turuncu Mod):**
+   - Seçildiğinde Modbus ekranı tamamen gizlenir, üst bar ve aktif sekme başlıkları **Turuncu (`#EA580C`)** renge dönüşür; RS-232 bağlantı özeti (`COM1, RS-232, 9600, 8, 1, N`), hızlı `▶ Portu Aç / ⏹ Kapat`, `🔍 Oto-Baud Bul`, `🔄 Loopback Test` butonları ve **3 özel RS-232 sekmesi** ekrana gelir.
+
+### ✨ Ortak Platform Özellikleri
+- **🇹🇷 / 🇬🇧 Tam Çift Dilli (Türkçe & İngilizce) Arayüz ve Yardım Kılavuzu:** Üst bardaki `TR / EN` butonuyla yeniden başlatmadan anlık dil değişimi.
+- **☀️ Açık / 🌙 Koyu Tema & 📌 Her Zaman Üstte (Always-on-Top):** Pano başında yüksek kontrastlı görünüm ve PLC/SCADA yazılımlarının üzerinde sabit kalabilme.
+- **📦 Kurulumsuz Tek Dosya (`Modbus RS232 Finder & Tester.exe`):** Tüm `.NET 8`, `WPF`, `ScottPlot/SkiaSharp`, `SQLite` kütüphaneleri ve **8 hazır endüstriyel cihaz profili** tek `.exe` içine gömülüdür (.NET kurulu olmayan bilgisayarlarda bile tek `.exe` doğrudan çalışır).
+- **💾 Tüm Ayarları Otomatik Hatırlama (`user_settings.json`):** Hem RS-485/Modbus hem RS-232 modundaki tüm port, Baud, Data Bit (`8`/`7`), Parity, Stop Biti, DTR/RTS, tarama kutuları, aktif profil, son açık kalan mod/sekme, tema ve dil tercihleri otomatik kaydedilir; sonraki açılışta aynı seçimlerle açılır.
+- **↔️ Fare ile Daraltılıp Genişletilebilen Dikey Bölümler (`GridSplitter`):** Tüm sekmelerdeki dikey paneller fare ile sürüklenerek yeniden boyutlandırılabilir.
 
 ---
 
-### 🏭 Hazır Endüstriyel Cihaz Profilleri (1.766+ Register & RS-485 Bağlantı Şemaları)
+## ⚡ Bölüm 1: RS-485 / Modbus & TCP Çalışma Alanı ve 8 Hazır Cihaz Profili
 
-Programın içinde gömülü olarak gelen ve ilk açılışta otomatik yüklenen **8 hazır cihaz profili** (her profilde cihazın RS-485 A+/B- klemens numaraları, ön panel haberleşme parametre ayarları ve register açıklamaları yer alır):
+### 🏭 Gömülü Hazır Endüstriyel Cihaz Profilleri (1.766+ Register & RS-485 Pin Şemaları)
 
 | Cihaz Modeli | Üretici | Kayıt Sayısı | Varsayılan Haberleşme | RS-485 Pin / Klemens & Önemli Notlar |
 | :--- | :--- | :---: | :--- | :--- |
@@ -63,75 +65,64 @@ Programın içinde gömülü olarak gelen ve ilk açılışta otomatik yüklenen
 | **Carel uChiller Soğutma Grubu** (`carel_uchiller.json`) | Carel | **3** | `19200, 8-None-2, ID=1` | BMS RS-485 `(+ / - / GND)`. `Float32 CDAB` (Word-Swap), 1-tabanlı kılavuz adresleri (`308 -> 0-tabanlı 307`). |
 | **Örnek Enerji Analizörü PM-100** (`sample_meter.json`) | SampleCorp | **4** | `TCP 127.0.0.1:5502, ID=1` | Dahili Modbus TCP Simülatörü ile tam uyumlu test profili. |
 
+### 🗂️ RS-485 / Modbus Sekmeleri
+1. **`🔌 Bağlantı`:** Modbus RTU, Modbus ASCII, Modbus TCP ve RTU-over-TCP; Baud (`1200..115200`), **Data Bit (`8`/`7`)**, Parity, Stop Biti, Slave ID; ayrıca ucunda cihaz olmayan COM portlarında (`COM1` vb.) sahte bağlantıyı ve donmayı önleyen **Akıllı Seri Cihaz Doğrulaması**.
+2. **`📊 Canlı İzleme ve Kontrol`:** Blok okuma optimizasyonu (`FC 01..04`), değer yazma (`FC 05, 06, 15, 16`), `0-Tabanlı` / `1-Tabanlı (40001)` geçişi, arama/filtreleme, CSV/Excel (`.xlsx`) içe aktarma sihirbazı ve 4 register'ı aynı anda 13 tipte (`Int16`, `UInt16`, `Int32 ABCD/CDAB`, `Float32 ABCD/CDAB/DCBA/BADC`, `Float64`, `Binary`, `ASCII`) çözen **🔬 Çoklu Veri Tipi Çözümleyici**.
+3. **`🔍 Otomatik Cihaz Bulma`:** Tek tek seçilebilen Baud hızları (`1200..115200`), Data Bit (`8`/`7`), Parity (`None`/`Even`/`Odd`), Stop Biti (`1`/`2`) ve Slave ID aralığı veya TCP IP/Port aralığı taraması; kilitlenmeden anında durdurma (`⏹ Taramayı Durdur`) ve tek tıkla bağlanma.
+4. **`🧭 Cihaz Keşfi & Adres Tarama`:** `FC 43/14` cihaz kimliği okuma + otomatik `FC 03/04` imza yoklaması, `SunSpec ('SunS')` solar inverter/analizör model tarayıcı ve `Auto-Scan` register adres tarayıcı.
+5. **`📡 Hex Sniffer`:** Canlı `TX`/`RX` ham Hex paket yakalayıcı (`MBAP`, `PDU`, `CRC-16`/`LRC` ayrıştırmalı) ve CSV/TXT dışa aktarma.
+6. **`📈 Trend ve Veri Kaydı` & `🔔 Alarmlar ve Günlük`:** Canlı `ScottPlot` trend grafiği, eşzamanlı `CSV` ve `SQLite` veri kaydı, alt/üst limit alarm geçmişi.
+
 ---
 
-### 🗂️ Sekme ve Modül Detayları
+## 🖥️ Bölüm 2: RS-232 / Seri Test Çalışma Alanı (Detaylı Özellikler)
 
-#### 1. `🔌 Bağlantı` (Connection)
-- **4 Farklı İletişim Protokolü:**
-  - **Modbus RTU** (Seri COM Port — CRC-16)
-  - **Modbus ASCII** (Seri COM Port — `:HEX...LRC\r\n`)
-  - **Modbus TCP** (Ethernet/Wi-Fi — 7-Byte MBAP Başlığı)
-  - **Modbus RTU-over-TCP** (TCP Soketi üzerinden CRC-16'lı ham RTU paketi — Seri-Ethernet dönüştürücüler için)
-- **Eksiksiz Seri Port Ayarları:** COM Port seçimi ve yenileme (`↻`), Baud Hızı (`1200` .. `115200`), **Data Bit (`8` / `7`)**, Eşlik / Parity (`None`, `Even`, `Odd`, `Mark`, `Space`), Stop Biti (`One`, `OnePointFive`, `Two`), Slave/Unit ID (`1..247`), Zaman Aşımı (`ms`), Tekrar Deneme Sayısı ve Otomatik Yeniden Bağlanma.
-- **Akıllı Seri Port Cihaz Doğrulaması:** Ucunda fiziksel cihaz bulunmayan bir COM portuna (örn. boş `COM1`) bağlanıldığında sahte "Bağlı" durumu oluşturmaz; cihazın hatta gerçekten yanıt verip vermediğini kontrol eder ve yanıt yoksa portu donmadan temiz şekilde kapatır.
-- **Üst Bar Özet Göstergesi:** Sol üstte seçili bağlantı parametrelerini kısa metinsel formatta (`COM4, Rtu, 9600, 8, 1, E` veya `127.0.0.1:5502, Tcp`) anlık gösterir.
+Modbus kullanmayan **endüstriyel teraziler, loadcell indikatörleri, barkod/QR/RFID okuyucular, lazer mesafe sensörleri, kumpaslar, SCPI ölçüm cihazları ve özel ASCII/HEX protokolü kullanan PLC/cihazlar** için 3 özel sekmeden oluşur:
 
-#### 2. `📊 Canlı İzleme ve Kontrol` (Live Monitor & Control)
-- **Akıllı Blok Okuma Optimizasyonu (`BlockReadOptimizer`):** Ardışık ve yakın adresli kayıtları `125` register limitine uygun şekilde tek Modbus paketinde birleştirerek tarama hızını maksimuma çıkarır.
-- **0-Tabanlı (`0..65535`) ve 1-Tabanlı (`40001 / 30001`) Anlık Adres Dönüşümü:** Tek tıkla tüm tabloyu protokol adresinden Modicon 1-tabanlı görünüme geçirebilme.
-- **Hızlı Arama ve Filtreleme:** Parametre adı, Decimal adres (`8451`), Hex adres (`0x2103`), birim veya açıklamaya göre anlık filtreleme; `Tümü`, `Yazılabilir (R/W)` ve `Salt Okunur (RO)` filtreleri; sadece filtrelenen kayıtları okuma (`Sadece Filtreyi Oku`) seçeneği.
-- **Doğrudan Değer Yazma & Tekil İşlem Çubuğu:** Tablo içinden veya sağ detay kartından ölçekli değer yazma (`FC 05`, `FC 06`, `FC 15`, `FC 16`); ayrıca profil dışı herhangi bir adrese hızlı tekil `FC 01..16` okuma/yazma komutu gönderme.
-- **🔬 Çoklu Veri Tipi Çözümleyici (Multi-Type Live Inspector):** Seçili adresten 4 ardışık register okuyarak aynı anda şu 13 formatta çözümler:
-  - `Raw Hex`, `Int16`, `UInt16`, `Int32 (ABCD)`, `Int32 (CDAB)`, `UInt32 (ABCD)`, `Float32 (ABCD)`, `Float32 (CDAB)`, `Float32 (DCBA)`, `Float32 (BADC)`, `Float64 (ABCD)`, `Binary (16-Bit)`, `ASCII`.
-- **📊 CSV / Excel (`.xlsx`) İçe ve Dışa Aktarma Sihirbazı:** Kendi cihaz tablolarınızı sütun eşleştirme sihirbazıyla (`ImportWizardWindow`) içe aktarıp `JSON`, `YAML` veya `CSV` profili olarak kaydedebilirsiniz.
+### 1. `🔌 RS-232 Bağlantı & Pin Kontrol` Sekmesi
+- **Eksiksiz Seri Çerçeve ve Akış Kontrolü (Flow Control / Handshake):**
+  - COM Port, Baud Hızı (`1200..115200`), Data Bit (`8` / `7`), Parity (`None`, `Even`, `Odd`, `Mark`, `Space`), Stop Biti (`One`, `OnePointFive`, `Two`).
+  - **Akış Kontrolü (`Handshake`):** `None`, `XOnXOff (Yazılımsal)`, `RtsCts (Donanımsal RTS/CTS)`, `RtsCtsXOnXOff`.
+  - **Satır Sonu (`Line Ending`):** `CrLf (\r\n)`, `Cr (\r)`, `Lf (\n)`, `StxEtx (0x02..0x03)`, `None (Ham)`.
+  - **Otomatik Sağlama (`Auto Checksum`):** `None`, `Crc16Modbus`, `LrcAscii`, `XorBcc (Block Check Character)`, `Sum8 (1-Byte)`.
+- **⚡ Donanım Çıkış Pinleri (`DTR` & `RTS` +12V Kontrolü):**
+  - Port açıkken bile anlık değiştirilebilen **`DTR (Data Terminal Ready - DB9 Pin 4)`** ve **`RTS (Request To Send - DB9 Pin 7)`** onay kutuları (porttan beslenen opto-izoleli dönüştürücüler ve DTR/RTS bekleyen cihazlar için).
+- **💡 Canlı RS-232 Hat / Pin Durum Göstergeleri (DB9 LED Paneli):**
+  - Port açıkken 150 ms'de bir güncellenen **`CTS (Pin 8 - Giriş)`**, **`DSR (Pin 6 - Giriş)`**, **`CD (Pin 1 - Giriş)`**, **`DTR (Pin 4 - Çıkış)`** ve **`RTS (Pin 7 - Çıkış)`** canlı LED göstergeleri.
+- **🔄 RS-232 Kablo ve USB-Seri Dönüştürücü Loopback Test Aracı (`Pin 2 RX ↔ Pin 3 TX`):**
+  - Sahada haberleşme kurulamadığında sorunun PC/USB-RS232 dönüştürücüde mi yoksa karşı cihazda mı olduğunu saniyeler içinde tespit eder.
+  - DB9 soketinde **Pin 2 (`RXD`) ile Pin 3 (`TXD`)** bir tel veya cımbızla kısa devre edilip **`🔄 Loopback Donanım Testini Çalıştır`** butonuna basıldığında test paketi gönderilir, `%100` geri dönüş ve `CTS/DSR` sinyal durumu raporlanır.
+- **📌 Sabit DB9 Pin Dizilimi ve Null-Modem (2↔3 Çapraz) Kablo Rehberi:**
+  - PC (`DTE`) ile Terazi/PLC/Sensör (`DTE`) arasındaki `Pin 2 (RXD) ↔ Pin 3 (TXD)` çapraz ve `Pin 5 (GND) ↔ Pin 5 (GND)` düz bağlantı şeması doğrudan ekranda yer alır.
 
-#### 3. `🔍 Otomatik Cihaz Bulma` (Auto Device Finder)
-- Haberleşme ayarı veya Slave ID'si bilinmeyen bir cihazı bulmak için tasarlanmıştır:
-  - **Seri Port (RTU / ASCII) Taraması:**
-    - **Ayrı Ayrı Seçilebilir Baud Hızları:** `1200`, `2400`, `4800`, `9600`, `19200`, `38400`, `57600`, `115200` (Hızlı `Tümü` ve `Yaygın` seçim butonlarıyla).
-    - **Ayrı Ayrı Seçilebilir Çerçeve Parametreleri:** Data Bit (`8 Bit`, `7 Bit`), Parity (`None`, `Even`, `Odd`) ve Stop Biti (`1 Bit`, `2 Bit`).
-    - **Slave ID Aralığı (`1..247`) ve Test Adresi (`0-based`):** Cihazdan normal veri yanıtı **veya** Modbus İstisna yanıtı (`Exception 01/02/03`) geldiği anda cihazı yakalar ve listeler.
-  - **Ağ / TCP (IP Aralığı & Port) Taraması:** Yerel alt ağı otomatik algılama (`Yerel Alt Ağ`), çoklu TCP port taraması (`502, 5502, 5020`) ve Slave ID taraması.
-  - **Anında Durdurma & Tek Tıkla Bağlanma:** **`⏹ Taramayı Durdur`** butonu aktif seri/ağ okumasını kilitlenmeden anında keser; bulunan cihaz listesindeki **`⚡ Connect / Bağlan`** butonu tüm parametreleri kopyalayıp cihaza bağlanır.
+### 2. `🖥️ RS-232 Serbest Terminal & Canlı Veri` Sekmesi
+- **Yeşil `▶ Başlat` ve Kırmızı `⏹ Durdur` Kontrolü:**
+  - Yeşil **`▶ Başlat`** butonu port kapalıysa portu otomatik açar ve canlı veri yakalamayı başlatır; kırmızı **`⏹ Durdur`** butonu canlı akışı ve varsa periyodik gönderimi anında durdurur.
+- **ASCII ve HEX Komut Gönderici & Periyodik Otomatik Gönderim:**
+  - İster ASCII metin (`READ?`, `TARE`) ister HEX bayt dizisi (`02 30 31 03`) gönderin; seçili satır sonu ve sağlama toplamı (`CRC-16`, `LRC`, `XOR`, `Sum8`) pakete otomatik eklenir.
+  - **Periyodik Gönder (`ms`):** Belirtilen milisaniye aralığında sorgu komutunu otomatik tekrarlar.
+  - **Hızlı Endüstriyel Komut Butonları:** `READ?`, `TARE (Dara)`, `ZERO (Sıfır)`, `PRINT`, `SI (Sürekli Tartım)`, `*IDN? (SCPI Kimlik)`, `@00RD0000000157* (Omron HostLink)`.
+- **⚖️ Terazi / Sensör Canlı Sayısal Değer Ayıklayıcı (Live Stream Value Extractor):**
+  - Sürekli veri basan terazilerin (örn. `"ST,GS, +0024.50 kg\r\n"`), lazer sensörlerin (`"D=125.4 mm"`) veya sıcaklık transmitterlerinin gelen her satırındaki sayısal değeri ve birimi otomatik ayıklar.
+  - Sağdaki büyük dijital göstergede **Ayıklanan Ölçüm Değeri**, **Min / Max İstatistikleri**, **Son Gelen Ham ASCII Satırı**, **RX / TX Paket Sayıları** canlı gösterilir ve **`📈 Ayıklanan sayısal değerleri Trend Grafiğine aktar`** kutusuyla gerçek zamanlı **ScottPlot Trend Grafiğine** çizdirilir.
 
-#### 4. `🧭 Cihaz Keşfi & Adres Tarama` (Discovery & Address Scan)
-- **FC 43 / 14 (MEI) Cihaz Kimliği & Otomatik İmza Testi:** Cihaz `FC 43/14 (0x2B/0x0E)` destekliyorsa üretici/model bilgisini okur ve uygun profili otomatik önerir; desteklemiyorsa (çoğu sıcaklık kontrolörü ve sensör gibi) otomatik olarak `FC 03` / `FC 04` cihaz imza adreslerini (`Reg[0..1]`, STAUFF `54237`, Omron `0x2000`, Autonics `0x03E8`) yoklayarak sonucu tabloda gösterir.
-- **SunSpec Model Tarayıcı (`'SunS'`):** Solar PV İnverter ve SunSpec uyumlu enerji analizörlerinde `40000`, `50000` ve `0` adreslerindeki `0x53756E53 ('SunS')` model zincirini (`Model 1`, `Model 101..103`, `Model 201..204`) ve Scale Factor (`SF`) değerlerini otomatik çözer.
-- **Register Adres Tarayıcı (`Auto-Scan`):** Dokümanı olmayan cihazlarda belirtilen başlangıç ve bitiş adresleri arasındaki tüm `Coil`, `Discrete Input`, `Holding Register` veya `Input Register` adreslerini tarayarak aktif adresleri ve değerlerini listeler.
-
-#### 5. `📡 Hex Sniffer` (Protokol Paket Analizörü)
-- Gönderilen (`TX`) ve alınan (`RX`) tüm Modbus paketlerini zaman damgası, yön, protokol, Slave ID, başlık (`MBAP` / `Address`), `PDU`, sağlama (`CRC-16` / `LRC`), tam ham Hex dizisi ve açıklama özetiyle canlı listeler.
-- Yön filtreleme (`Tümü / TX / RX`), Hex veya özet metin arama, duraklatma (`⏸ Duraklat`) ve **`💾 CSV / TXT Dışa Aktarma`** özelliklerine sahiptir.
-
-#### 6. `📈 Trend ve Veri Kaydı` & `🔔 Alarmlar ve Günlük`
-- **Canlı ScottPlot Trend Grafiği:** Tabloda `Trend` kutusu işaretlenen parametreleri gerçek zamanlı çok kanallı grafikte çizer.
-- **Eşzamanlı CSV ve SQLite Veri Kaydı:** Okunan tüm telemetri verilerini aynı anda hem `.csv` hem de `.db` (SQLite) veritabanına kaydeder.
-- **Alarm Yönetimi:** Profillerde tanımlanan alt/üst limit (`AlarmLow` / `AlarmHigh`) aşım olaylarını zaman damgalı olarak `Alarm Geçmişi` tablosuna kaydeder ve satırı renklendirir.
-
-#### 7. `🎨 Tema-Dil-Yardım` & Detaylı Modbus Adres Yorumlama Kılavuzu
-- Modicon 1-tabanlı (`00001`, `10001`, `30001`, `40001`) adreslerin 0-tabanlı protokol adresine dönüşüm tablosu,
-- Hexadecimal (`0xXXXX`) adreslerin yorumlanması ve `+/- 1` adres kayma sorununun teşhisi,
-- 32-Bit Endianness (`ABCD`, `CDAB`, `BADC`, `DCBA`), `Int16` Two's Complement negatif sayı kodlaması ve Modbus Exception (`01..04`) hata kodlarının çözümleri.
+### 3. `🔍 RS-232 Otomatik Baud Bulucu` Sekmesi
+- Baud hızı, Data biti (`8`/`7`), Parity veya Stop biti bilinmeyen RS-232 cihazları otomatik tespit eder:
+  - **3 Arama Yöntemi:**
+    1. **`Hepsi (Önce Pasif Dinleme, Yanıt Yoksa Aktif Sorgu)` (Varsayılan):** Her Baud ve çerçeve adımında önce cihazın kendi kendine veri basıp basmadığını (pasif) dinler; veri gelmezse otomatik olarak sorgu komutunu (`READ?` vb.) gönderip yanıtı (aktif) dinler.
+    2. **`Pasif Dinleme (Sürekli Veri Basan Terazi / Barkod / Sensör)`**
+    3. **`Aktif Komut Göndererek Arama (Sorgu-Yanıt Cihazları)`**
+  - **Ayrı Ayrı Seçilebilir Onay Kutuları:** Baud hızları (`1200`, `2400`, `4800`, `9600`, `19200`, `38400`, `57600`, `115200`), Data Bit (`8 Bit`, `7 Bit`), Parity (`None`, `Even`, `Odd`), Stop Biti (`1 Bit`, `2 Bit`).
+  - Gelen verinin okunabilir ASCII ve satır sonu uyum yüzdesini (`%`) hesaplar, örnek ASCII/HEX veriyi tabloda gösterir ve **`⚡ Portu Aç`** butonuyla bulunan ayarları uygulayıp terminale bağlanır.
 
 ---
 
 ### 🚀 Kurulumsuz Tek Dosya (.EXE) Kullanımı ve Derleme
 
-#### A) Hazır Tek Dosya `.EXE` İndirerek Çalıştırma (Önerilen)
-1. [**GitHub Releases**](https://github.com/Dev-Asri/Modbus-Finder-Tester/releases) sayfasından **`Modbus.Finder-Tester.exe`** (veya `Modbus Finder-Tester.exe`) dosyasını indirin.
-2. Kurulum gerekmez; dosyayı istediğiniz klasöre koyup çift tıklayarak çalıştırın (ilk açılışta gömülü 8 cihaz profili otomatik olarak yanındaki `profiles\` klasörüne çıkartılır).
-
-#### B) Kaynak Koddan Derleme (.NET 8 SDK)
+1. [**GitHub Releases**](https://github.com/Dev-Asri/Modbus-Finder-Tester/releases) sayfasından **`Modbus-RS232-Finder-Tester.exe`** dosyasını indirin ve doğrudan çalıştırın (kurulum gerektirmez).
+2. Kaynak koddan derlemek için:
 ```bat
-:: Hızlı tek dosya derleme ve başlatma:
 baslat.bat
-
-:: Veya komut satırından Tek Dosya (Single-File Self-Contained) EXE üretme:
-dotnet publish "src\UI\ModbusStudio.UI.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=embedded -o "Publish"
-
-:: Birim ve Entegrasyon Testlerini Çalıştırma (38 Test):
-dotnet test "tests\ModbusStudio.Tests.csproj"
 ```
 
 ---
@@ -139,58 +130,47 @@ dotnet test "tests\ModbusStudio.Tests.csproj"
 
 # 🇬🇧 English — Overview & Detailed Feature Guide
 
-**Modbus Finder-Tester** is an industrial-grade Windows WPF engineering application designed for connecting to **Modbus RTU**, **Modbus ASCII**, **Modbus TCP**, and **Modbus RTU-over-TCP** devices, **automatically discovering devices with unknown communication parameters (Baud rate, Data bits, Parity, Stop bits, Slave ID, or IP/Port)**, monitoring and writing live registers using built-in industrial device profiles, resolving **32-bit/64-bit Endianness (`ABCD`, `CDAB`, `BADC`, `DCBA`)**, and inspecting raw hexadecimal protocol frames.
+**Modbus RS232 Finder & Tester** is a comprehensive industrial Windows WPF engineering suite that unifies **RS-485 / Modbus (RTU, ASCII, TCP, RTU-over-TCP)** and **RS-232 Serial Communication (Scales, Barcode/RFID Scanners, Laser Sensors, Custom ASCII/HEX Protocols)** into a single portable `.EXE` with **two completely isolated workspaces**.
 
-### ✨ Key Highlights
+### 🔀 Isolated Dual Workspaces: RS-485/Modbus (Blue) vs RS-232/Serial Test (Orange)
 
-- **🇹🇷 / 🇬🇧 Full Bilingual Support (Turkish & English):**
-  - Switch the entire user interface, data grid headers, status messages, and the comprehensive Modbus Address Interpretation Manual between **Turkish (`TR`)** and **English (`EN`)** instantly at runtime without restarting.
-- **☀️ Light / 🌙 Dark Theme & 📌 Always-on-Top:**
-  - High-contrast **Light (`☀️`)** and **Dark (`🌙`)** industrial themes plus an **Always-on-Top (`📌`)** toggle for side-by-side work with PLC/SCADA environments.
-- **📦 Standalone Portable Single-File Executable (`Modbus Finder-Tester.exe`):**
-  - Bundles `.NET 8`, `WPF`, `ScottPlot/SkiaSharp`, `SQLite`, and **all 8 industrial device profiles** into a single self-contained `.exe`. Copy the single `.exe` to any Windows x64 machine and run it immediately with zero installation.
-- **💾 Automatic Session & Settings Persistence (`user_settings.json`):**
-  - Automatically remembers all user choices across sessions: connection type, COM port, Baud rate, Data bits (`8`/`7`), Parity, Stop bits, Slave ID, active device profile, discovery checkboxes, addressing mode (`0-Based` / `1-Based 40001`), active tab, theme, and language.
-- **↔️ Mouse-Resizable Vertical Splitters (`GridSplitter`):**
-  - Every multi-column workspace tab includes interactive vertical splitters so panels can be freely widened or narrowed with the mouse.
+Use the two prominent mode buttons at the top-left of the window to switch modes with zero overlap:
+1. **`🟢 ⚡ RS-485 / MODBUS` (Electric Blue Mode):**
+   - Displays the blue accent bar, Modbus connection summary (`COM4, Rtu, 9600, 8, 1, E` or `127.0.0.1:5502, Tcp`), Built-in Modbus TCP Simulator, and all **8 Modbus workspace tabs**.
+2. **`🟢 🖥️ RS-232 / SERIAL` (Vibrant Orange Mode):**
+   - Completely hides the Modbus workspace and switches the top accent bar and active tab headers to **Vibrant Orange (`#EA580C`)**, presenting the RS-232 summary (`COM1, RS-232, 9600, 8, 1, N`), quick `▶ Open Port / ⏹ Close`, `🔍 Auto-Baud`, `🔄 Loopback Test` buttons, and **3 dedicated RS-232 workspace tabs**.
 
 ---
 
-### 🏭 Built-in Industrial Device Profiles (1,766+ Mapped Registers & RS-485 Wiring Guides)
+## ⚡ Part 1: RS-485 / Modbus & TCP Workspace & 8 Built-in Industrial Profiles
 
-All 8 profiles are embedded directly inside the executable and include detailed RS-485 terminal pinouts, front-panel setup instructions, scaling factors, and bit descriptions:
-
-| Device Profile | Vendor | Registers | Default Framing | RS-485 Pinout & Key Notes |
-| :--- | :--- | :---: | :--- | :--- |
-| **Omron E5DC / E5□C Series** (`omron_e5dc.json`) | Omron | **217** | `9600, 8-Even-1 (or 8-None-2), ID=1` | **Terminal 3 = B(+), Terminal 4 = A(-)**. Set `PSEL=Mod`, enable `CMWt=ON` for writes (`0x2000..0x3335` 2-Byte Mode). |
-| **Omron EJ1 Modular Controller** (`omron_ej1.json`) | Omron | **810** | `9600 / 38400, 8-Even-1, ID=1` | **Port B (EDU): B(+), A(-)**. 2-Byte Mode (`CH1..CH4 PV = 0x0200..0x0203`, `SP = 0x0240`). |
-| **Autonics TM4 (4-Channel Controller)** (`autonics_tm4.json`) | Autonics | **234** | `9600, 8-None-2, ID=1` | **Terminal 11 = A(+), Terminal 12 = B(-)**. `CH1 PV = 1000 (0x03E8, FC04)`, `CH1 SV = 0 (FC03/06)`. |
-| **Fuji Electric PUM / PUMA-B** (`fuji_puma_pumb.json`) | Fuji Electric | **411** | `9600 / 19200, 8-None-1 / 8-Even-1, ID=1` | Upper bus / RS-485 terminals `(+)` and `(-)`. `CH1 SV = 0`, `CH1 PV = 1`, `PID P = 1101`. |
-| **STAUFF LPM-II-plus Particle Monitor** (`stauff_lpm2_plus.json`) | STAUFF | **75** | `Auto-Baud (9600..115200), 8-Even-1 / 8-None-1, ID=4 & 204` | **8-Pin Cable: Pin 1 (Yellow) = RS485 A(+), Pin 3 (Green) = RS485 B(-)**. Always responds to fixed `ID=204`. `Reg 0 = 54237`, `ISO 4406 = Reg 56..63`. |
-| **Puls Elektronik HGX-1050 Loadcell Indicator** (`puls_hgx1050.json`) | Puls Elektronik | **12** | `9600..57600, 8-None-1, ID=1` | **DB9 Connector: Pin 2 = RS485 A(+), Pin 3 = RS485 B(-)**. `0-40001..B-40012` (32-bit Net Weight HI/LO, Status Word, Tare/Zero Command, Recipe). |
-| **Carel uChiller** (`carel_uchiller.json`) | Carel | **3** | `19200, 8-None-2, ID=1` | BMS RS-485 `(+ / - / GND)`. `Float32 CDAB` (Word-Swapped), 1-based manual addresses (`308 -> 0-based 307`). |
-| **Sample Energy Analyzer PM-100** (`sample_meter.json`) | SampleCorp | **4** | `TCP 127.0.0.1:5502, ID=1` | Test profile pre-configured for the Built-in Modbus TCP Simulator. |
+- **4 Transports:** Modbus RTU, Modbus ASCII, Modbus TCP, and Modbus RTU-over-TCP with Data Bits (`8`/`7`), Baud (`1200..115200`), Parity, Stop Bits, and **Smart Serial Device Presence Verification** (prevents false "Connected" states and UI freezes on empty COM ports).
+- **8 Embedded Industrial Device Profiles (1,766+ Registers & RS-485 Pinouts):**
+  - **Omron E5DC / E5□C** (`217` regs), **Omron EJ1** (`810` regs), **Autonics TM4** (`234` regs), **Fuji Electric PUM/PUMA-B** (`411` regs), **STAUFF LPM-II-plus** (`75` regs), **Puls HGX-1050 Loadcell** (`12` regs), **Carel uChiller** (`3` regs), **Sample PM-100** (`4` regs).
+- **13-Format Multi-Type Live Inspector**, **Auto Device Finder** (individual Baud/DataBits/Parity/StopBits checkboxes + TCP IP/Port range scanner), **FC 43/14 & Signature Fallback Probe**, **SunSpec (`'SunS'`) Scanner**, **Auto-Scan Address Mapper**, **Hex Sniffer**, and **Live ScottPlot Trend + CSV/SQLite Logger**.
 
 ---
 
-### 🗂️ Workspace Tabs & Modules
+## 🖥️ Part 2: RS-232 / Serial Test Workspace (Detailed Features)
 
-1. **`🔌 Connection` (`Bağlantı`):**
-   - Full configuration for **Modbus RTU**, **Modbus ASCII**, **Modbus TCP**, and **Modbus RTU-over-TCP** including COM Port, Baud Rate (`1200..115200`), **Data Bits (`8` / `7`)**, Parity (`None`, `Even`, `Odd`), Stop Bits (`One`, `Two`), Slave ID (`1..247`), Timeout, Retries, and Auto-Reconnect.
-   - **Smart Serial Device Verification:** Verifies that the target Slave ID actually responds on the serial line before entering the connected state, and uses non-blocking `BytesToRead` serial I/O so unresponsive COM ports never freeze the UI on disconnect.
-   - **Compact Top-Bar Summary:** Displays active parameters in concise form (`COM1, Rtu, 9600, 8, 2, N` or `127.0.0.1:5502, Tcp`) alongside the Built-in TCP Simulator.
-2. **`📊 Live Monitor & Control` (`Canlı İzleme ve Kontrol`):**
-   - Coalesced block polling (`FC 01..04`), single & multi-register writes (`FC 05, 06, 15, 16`), live `0-Based` vs `1-Based (40001)` address toggle, search & access filtering (`All / R/W / RO`), CSV/Excel (`.xlsx`) Import Wizard, and the **13-Format Multi-Type Live Inspector**.
-3. **`🔍 Auto Device Finder` (`Otomatik Cihaz Bulma`):**
-   - Individual checkboxes for every Baud Rate (`1200`, `2400`, `4800`, `9600`, `19200`, `38400`, `57600`, `115200`), Data Bits (`8 Bit`, `7 Bit`), Parity (`None`, `Even`, `Odd`), and Stop Bits (`1 Bit`, `2 Bit`), plus TCP IP Range & Port scanning, instant cancellation (`⏹ Stop Scan`), and one-click connection (`⚡ Connect`).
-4. **`🧭 Discovery & Address Scan` (`Cihaz Keşfi & Adres Tarama`):**
-   - `FC 43/14` MEI Device Identification with automatic `FC 03/04` Register Signature Fallback Probe, `SunSpec ('SunS')` Solar Inverter / Energy Meter model chain scanner, and `Auto-Scan` register address range scanner.
-5. **`📡 Hex Sniffer`:**
-   - Live `TX` / `RX` packet analyzer with MBAP / Unit ID / PDU / CRC-16 / LRC breakdown, direction & text filtering, pause, and CSV/TXT export.
-6. **`📈 Trend & Data Logging` & `🔔 Alarms & System Log`:**
-   - Real-time `ScottPlot` telemetry charting, simultaneous `CSV` and `SQLite` database logging, and threshold alarm history.
-7. **`🎨 Theme-Lang-Help` & Detailed Help Window (`?`):**
-   - Interactive bilingual guide covering Modicon 1-based vs 0-based protocol vs Hex (`0xXXXX`) addressing, 32-bit Endianness (`ABCD`/`CDAB`/`BADC`/`DCBA`), signed `Int16` Two's Complement encoding, and Modbus Exception troubleshooting.
+Designed for non-Modbus RS-232 field devices such as **industrial weighing scales, loadcell indicators, barcode/QR/RFID readers, laser distance sensors, SCPI instruments, and custom ASCII/HEX controllers**:
+
+1. **`🔌 RS-232 Connection & Pins` Tab:**
+   - **Full Framing & Flow Control (`Handshake`):** `None`, `XOnXOff`, `RtsCts`, `RtsCtsXOnXOff`; Line Endings (`CrLf`, `Cr`, `Lf`, `StxEtx`, `None`); Auto Checksums (`None`, `Crc16Modbus`, `LrcAscii`, `XorBcc`, `Sum8`).
+   - **Hardware Output Pin Control (`DTR` Pin 4 & `RTS` Pin 7):** Toggle `+12V` DTR and RTS lines live at any time.
+   - **Live RS-232 Line Status LEDs:** Real-time 150 ms monitoring of **`CTS (Pin 8)`**, **`DSR (Pin 6)`**, **`CD (Pin 1)`**, **`DTR (Pin 4)`**, and **`RTS (Pin 7)`**.
+   - **🔄 RS-232 Loopback Hardware Tester (`Pin 2 RX ↔ Pin 3 TX`):** Short DB9 Pin 2 and Pin 3 together and click **`Run Loopback Hardware Test`** to verify USB-RS232 adapters and cables in seconds.
+   - **📌 Built-in DB9 Pinout & Null-Modem (`2 ↔ 3` Cross) Wiring Guide.**
+2. **`🖥️ RS-232 Free Terminal & Live Data` Tab:**
+   - **Green `▶ Start` & Red `⏹ Stop` Monitoring Buttons:** Green `▶ Start` opens the port (if closed) and starts live capture; Red `⏹ Stop` stops capture and auto-send immediately.
+   - **ASCII & HEX Command Sender + Periodic Auto-Send + Industrial Presets (`READ?`, `TARE`, `ZERO`, `PRINT`, `SI`, `*IDN?`, `@00RD0000000157*`).**
+   - **⚖️ Live Numeric Measurement Extractor:** Automatically parses numeric values and units out of continuous streaming lines (e.g. `"ST,GS,+0024.50 kg\r\n"`), displays them on a large digital readout with `Min / Max` statistics, and plots them live on the **ScottPlot Trend Chart**.
+3. **`🔍 RS-232 Auto-Baud Finder` Tab:**
+   - **3 Scan Methods:**
+     1. **`All (Try Passive Listening First, Then Active Query)` (Default):** Listens passively first for streaming devices, and if no bytes arrive, automatically sends the probe command (`READ?`, etc.) in the same step.
+     2. **`Passive Listening (Streaming Scale / Barcode / Sensor)`**
+     3. **`Active Query Probe (Command-Response Devices)`**
+   - Individual checkboxes for Baud Rates (`1200..115200`), Data Bits (`8`/`7`), Parity (`None`/`Even`/`Odd`), and Stop Bits (`1`/`2`), ASCII confidence scoring (`%`), and one-click connection.
 
 ---
 
