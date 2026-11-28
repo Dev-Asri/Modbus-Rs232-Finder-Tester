@@ -133,4 +133,129 @@ public sealed class RegisterDefinition
 
     [JsonPropertyName("bitLabels")]
     public Dictionary<string, string>? BitLabels { get; set; }
+
+    [JsonPropertyName("hexAddress")]
+    public string HexAddress
+    {
+        get => $"0x{Address:X4}";
+        set { }
+    }
+
+    [JsonPropertyName("modiconAddress")]
+    public string ModiconAddress
+    {
+        get => FormatModiconAddress(Area, Address);
+        set { }
+    }
+
+    [JsonPropertyName("hmiMonitouchAddress")]
+    public string HmiMonitouchAddress
+    {
+        get => FormatHmiMonitouchAddress(Area, Address);
+        set { }
+    }
+
+    [JsonPropertyName("functionCodeSummary")]
+    public string FunctionCodeSummary
+    {
+        get => FormatFunctionCodeSummary(Area, FunctionCode, WriteFunctionCode, Access, Length);
+        set { }
+    }
+
+    [JsonPropertyName("plcAddressSummary")]
+    public string PlcAddressSummary
+    {
+        get => FormatPlcAddressSummary(Area, Address, FunctionCode, WriteFunctionCode, Access, Length);
+        set { }
+    }
+
+    public static byte GetEffectiveReadFunctionCode(ModbusArea area, byte configuredFc = 0) => area switch
+    {
+        ModbusArea.Coil => 1,
+        ModbusArea.DiscreteInput => 2,
+        ModbusArea.InputRegister => 4,
+        ModbusArea.HoldingRegister => 3,
+        _ => configuredFc > 0 ? configuredFc : (byte)3
+    };
+
+    public static byte? GetEffectiveWriteFunctionCode(ModbusArea area, byte? configuredWriteFc, RegisterAccess access, ushort length)
+    {
+        if (access == RegisterAccess.ReadOnly || area is ModbusArea.DiscreteInput or ModbusArea.InputRegister)
+            return null;
+
+        if (configuredWriteFc is > 0)
+        {
+            if (area == ModbusArea.HoldingRegister && length > 1 && configuredWriteFc == 6)
+                return 16;
+            return configuredWriteFc;
+        }
+
+        if (area == ModbusArea.Coil)
+            return length > 1 ? (byte)15 : (byte)5;
+
+        return length > 1 ? (byte)16 : (byte)6;
+    }
+
+    public static string FormatFunctionCodeSummary(ModbusArea area, byte readFc, byte? writeFc, RegisterAccess access, ushort length)
+    {
+        byte rFc = GetEffectiveReadFunctionCode(area, readFc);
+        byte? wFc = GetEffectiveWriteFunctionCode(area, writeFc, access, length);
+
+        if (access == RegisterAccess.WriteOnly && wFc.HasValue)
+            return $"WO: x{wFc.Value:00}";
+
+        return wFc.HasValue
+            ? $"x{rFc:00} / x{wFc.Value:00}"
+            : $"x{rFc:00} (RO)";
+    }
+
+    public static string FormatHmiMonitouchAddress(ModbusArea area, ushort zeroBasedAddress)
+    {
+        char tableDigit = area switch
+        {
+            ModbusArea.Coil => '0',
+            ModbusArea.DiscreteInput => '1',
+            ModbusArea.InputRegister => '3',
+            _ => '4'
+        };
+        int oneBasedOffset = zeroBasedAddress + 1;
+        return $"{tableDigit}-{oneBasedOffset:D5}";
+    }
+
+    public static string FormatHmiSixDigitAddress(ModbusArea area, ushort zeroBasedAddress)
+    {
+        char tableDigit = area switch
+        {
+            ModbusArea.Coil => '0',
+            ModbusArea.DiscreteInput => '1',
+            ModbusArea.InputRegister => '3',
+            _ => '4'
+        };
+        int oneBasedOffset = zeroBasedAddress + 1;
+        return $"{tableDigit}{oneBasedOffset:D5}";
+    }
+
+    public static string FormatModiconAddress(ModbusArea area, ushort zeroBasedAddress)
+    {
+        int oneBasedOffset = zeroBasedAddress + 1;
+        char tableDigit = area switch
+        {
+            ModbusArea.Coil => '0',
+            ModbusArea.DiscreteInput => '1',
+            ModbusArea.InputRegister => '3',
+            _ => '4'
+        };
+
+        return oneBasedOffset <= 9999
+            ? $"{tableDigit}{oneBasedOffset:D4}"
+            : $"{tableDigit}{oneBasedOffset:D5}";
+    }
+
+    public static string FormatPlcAddressSummary(ModbusArea area, ushort zeroBasedAddress, byte readFc, byte? writeFc, RegisterAccess access, ushort length)
+    {
+        byte rFc = GetEffectiveReadFunctionCode(area, readFc);
+        byte? wFc = GetEffectiveWriteFunctionCode(area, writeFc, access, length);
+        string writePart = wFc.HasValue ? $"FC{wFc.Value:00} (x{wFc.Value:00})" : "Yok (RO)";
+        return $"Offset: {zeroBasedAddress} (0x{zeroBasedAddress:X4}) | Oku: FC{rFc:00} (x{rFc:00}) | Yaz: {writePart}";
+    }
 }

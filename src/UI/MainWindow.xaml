@@ -72,6 +72,39 @@
             <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
         </Style>
 
+        <!-- Circular 'i' Info Icon Badge: Tooltip triggers ONLY when hovering over this circular 'i' symbol -->
+        <Style x:Key="InfoBadgeBorder" TargetType="Border">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="#0284C7"/>
+            <Setter Property="BorderBrush" Value="#38BDF8"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="4,0,4,0"/>
+            <Setter Property="Cursor" Value="Help"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="80"/>
+            <Setter Property="ToolTipService.ShowDuration" Value="60000"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#0369A1"/>
+                    <Setter Property="BorderBrush" Value="#BAE6FD"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="InfoBadgeText" TargetType="TextBlock">
+            <Setter Property="Text" Value="i"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontStyle" Value="Italic"/>
+            <Setter Property="FontFamily" Value="Georgia, Segoe UI"/>
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,-1,0,0"/>
+        </Style>
+
         <!-- Interactive Vertical GridSplitter Style (Mouse Resizable Columns on Every Tab) -->
         <Style x:Key="VerticalSplitterStyle" TargetType="GridSplitter">
             <Setter Property="Width" Value="8"/>
@@ -730,7 +763,8 @@
                                 <Button Content="↻" Command="{Binding RefreshProfileCatalogCommand}" Style="{StaticResource SecondaryBtn}" Padding="7,3" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnOpenProfile" Content="📂 Aç" Click="OpenProfile_Click" Style="{StaticResource SecondaryBtn}" Margin="0,0,4,0"/>
                                 <Button x:Name="BtnSaveProfile" Content="💾 Kaydet" Click="SaveProfile_Click" Style="{StaticResource SecondaryBtn}" Margin="0,0,4,0"/>
-                                <Button x:Name="BtnImportCsvExcel" Content="📊 CSV/Excel" Click="OpenImportWizard_Click" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0"/>
+                                <Button x:Name="BtnImportCsvExcel" Content="📊 CSV/Excel" Click="OpenImportWizard_Click" Style="{StaticResource SecondaryBtn}" Margin="0,0,4,0"/>
+                                <Button x:Name="BtnGoProfileBuilder" Content="🛠️ Manuel Profil Oluştur" Command="{Binding OpenProfileBuilderTabCommand}" Style="{StaticResource PurpleBtn}" Margin="0,0,10,0"/>
                                 <CheckBox x:Name="ChkOneBased" Content="1-Tabanlı (40001)" IsChecked="{Binding IsOneBasedAddressing}" FontWeight="SemiBold" Foreground="{DynamicResource TextMain}" VerticalAlignment="Center"/>
                             </StackPanel>
 
@@ -808,15 +842,17 @@
                         </DataGrid.RowStyle>
                         <DataGrid.Columns>
                             <DataGridCheckBoxColumn x:Name="ColRegTrend" Header="Trend" Binding="{Binding IsSelectedForTrend, UpdateSourceTrigger=PropertyChanged}" Width="42"/>
-                            <DataGridTextColumn x:Name="ColRegName" Header="Parametre Adı" Binding="{Binding Name}" IsReadOnly="True" Width="195" FontWeight="SemiBold"/>
-                            <DataGridTextColumn x:Name="ColRegFc" Header="FC" Binding="{Binding FunctionCode}" IsReadOnly="True" Width="34"/>
-                            <DataGridTextColumn x:Name="ColRegAddr" Header="Adres" Binding="{Binding DisplayAddress}" IsReadOnly="True" Width="56" FontFamily="Consolas" FontWeight="SemiBold"/>
+                            <DataGridTextColumn x:Name="ColRegName" Header="Parametre Adı" Binding="{Binding Name}" IsReadOnly="True" Width="190" FontWeight="SemiBold"/>
+                            <DataGridTextColumn x:Name="ColRegFc" Header="FC (Oku/Yaz)" Binding="{Binding FunctionCodeSummary}" IsReadOnly="True" Width="76" FontFamily="Consolas" FontWeight="SemiBold"/>
+                            <DataGridTextColumn x:Name="ColRegAddr" Header="Offset (0-Baz)" Binding="{Binding ZeroBasedAddress}" IsReadOnly="True" Width="80" FontFamily="Consolas" FontWeight="Bold"/>
                             <DataGridTextColumn x:Name="ColRegHex" Header="Hex" Binding="{Binding HexAddress}" IsReadOnly="True" Width="58" FontFamily="Consolas"/>
-                            <DataGridTextColumn x:Name="ColRegType" Header="Tip" Binding="{Binding DataType}" IsReadOnly="True" Width="64"/>
+                            <DataGridTextColumn x:Name="ColRegHmi" Header="HMI (Monitouch)" Binding="{Binding HmiMonitouchAddress}" IsReadOnly="True" Width="95" FontFamily="Consolas" FontWeight="SemiBold"/>
+                            <DataGridTextColumn x:Name="ColRegModicon" Header="Modicon (1-Baz)" Binding="{Binding ModiconAddress}" IsReadOnly="True" Width="92" FontFamily="Consolas"/>
+                            <DataGridTextColumn x:Name="ColRegType" Header="Tip" Binding="{Binding DataType}" IsReadOnly="True" Width="62"/>
                             <DataGridTextColumn x:Name="ColRegAccess" Header="Erişim" Binding="{Binding AccessText}" IsReadOnly="True" Width="46"/>
-                            <DataGridTextColumn x:Name="ColRegVal" Header="Değer" Binding="{Binding DisplayValue}" IsReadOnly="True" Width="95" FontWeight="Bold"/>
-                            <DataGridTextColumn x:Name="ColRegUnit" Header="Birim" Binding="{Binding Unit}" IsReadOnly="True" Width="48"/>
-                            <DataGridTemplateColumn x:Name="ColRegWrite" Header="Değer Yaz" Width="130">
+                            <DataGridTextColumn x:Name="ColRegVal" Header="Değer" Binding="{Binding DisplayValue}" IsReadOnly="True" Width="92" FontWeight="Bold"/>
+                            <DataGridTextColumn x:Name="ColRegUnit" Header="Birim" Binding="{Binding Unit}" IsReadOnly="True" Width="46"/>
+                            <DataGridTemplateColumn x:Name="ColRegWrite" Header="Değer Yaz" Width="126">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding CanWrite, Converter={StaticResource BoolToVis}}">
@@ -831,7 +867,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn x:Name="ColRegRaw" Header="Ham (Hex)" Binding="{Binding RawDisplay}" IsReadOnly="True" Width="92" FontFamily="Consolas"/>
+                            <DataGridTextColumn x:Name="ColRegRaw" Header="Ham (Hex)" Binding="{Binding RawDisplay}" IsReadOnly="True" Width="90" FontFamily="Consolas"/>
                             <DataGridTextColumn x:Name="ColRegBit" Header="Bit / Durum" Binding="{Binding BitSummary}" IsReadOnly="True" Width="*"/>
                         </DataGrid.Columns>
                     </DataGrid>
@@ -853,6 +889,21 @@
                                                Foreground="{DynamicResource TextMain}"
                                                TextWrapping="Wrap"
                                                Margin="0,0,0,5"/>
+
+                                    <!-- PLC & HMI Address Equivalence Box (Schneider Offset+FC vs Fuji Monitouch 4-00151 vs Modicon) -->
+                                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="4" Padding="7,5" Margin="0,0,0,6">
+                                        <StackPanel>
+                                            <TextBlock x:Name="LblPlcHmiGuideTitle" Text="📋 PLC &amp; HMI Adres Yazılış Karşılıkları:" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource TextAccent}" Margin="0,0,0,3"/>
+                                            <TextBlock FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource TextMain}" TextWrapping="Wrap" Margin="0,0,0,2">
+                                                <Run x:Name="RunPlcCaption" Text="• Schneider / PLC : " FontWeight="Bold"/>
+                                                <Run Text="{Binding SelectedRegisterRow.PlcAddressSummary, Mode=OneWay, FallbackValue='-'}"/>
+                                            </TextBlock>
+                                            <TextBlock FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource TextMain}" TextWrapping="Wrap">
+                                                <Run x:Name="RunHmiCaption" Text="• Monitouch / HMI : " FontWeight="Bold"/>
+                                                <Run Text="{Binding SelectedRegisterRow.HmiFullSummary, Mode=OneWay, FallbackValue='-'}"/>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Border>
 
                                     <WrapPanel Margin="0,0,0,5">
                                         <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="3" Padding="5,2" Margin="0,0,4,3">
@@ -1490,6 +1541,542 @@
                                  BorderBrush="{DynamicResource BorderCard}"
                                  BorderThickness="1"/>
                     </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ==================== TAB 7: MANUEL PROFİL OLUŞTURUCU & DÜZENLEYİCİ (SAME JSON PROFILE SCHEMA) ==================== -->
+            <TabItem x:Name="TabProfileBuilder" Header="🛠️ Profil Oluşturucu">
+                <Grid Margin="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="465" MinWidth="260"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="*" MinWidth="260"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- LEFT COLUMN: PDF QUICK PASTE (METHOD 2) + 4-BOX QUICK ENTRY (METHOD 1) + COLLAPSIBLE ADVANCED SETTINGS -->
+                    <Border Grid.Column="0" Style="{StaticResource SubCardBorder}" Padding="10">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <!-- TOP BANNER: DEVICE NAME & PROFILE ID + COLLAPSIBLE METADATA -->
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,2">
+                                    <TextBlock x:Name="LblBuilderMetaTitle"
+                                               Text="📋 1. Cihaz ve Profil Bilgisi"
+                                               FontWeight="Bold"
+                                               FontSize="13"
+                                               Foreground="{DynamicResource TextAccent}"
+                                               VerticalAlignment="Center"/>
+                                    <Border x:Name="InfoBuilderMetaTitle" Style="{StaticResource InfoBadgeBorder}">
+                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock x:Name="LblBuilderTooltipHint"
+                                           Text="💡 Detaylı açıklama ve örnekler için alanların yanındaki mavi (i) sembolünün üzerine gelin."
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextMuted}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,0,0,6"/>
+
+                                <!-- Essential Device Row: Device Name & Profile ID -->
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="135"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="LblBuilderDevName" Text="Cihaz Adı *:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Border x:Name="InfoBuilderDevName" Style="{StaticResource InfoBadgeBorder}">
+                                            <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBox x:Name="TxtBuilderDevName" Grid.Column="1" Text="{Binding BuilderDeviceName, UpdateSourceTrigger=PropertyChanged}" Height="24" Padding="4,2" VerticalContentAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="135"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="LblBuilderProfId" Text="Profil ID (Dosya):" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Border x:Name="InfoBuilderProfId" Style="{StaticResource InfoBadgeBorder}">
+                                            <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBox x:Name="TxtBuilderProfId" Grid.Column="1" Text="{Binding BuilderProfileId, UpdateSourceTrigger=PropertyChanged}" Height="24" Padding="4,2" FontFamily="Consolas" VerticalContentAlignment="Center"/>
+                                </Grid>
+
+                                <!-- Collapsible Optional Device Details (Vendor, Model, Endian, Poll, Wiring Notes) -->
+                                <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="4" Padding="6,4" Margin="0,0,0,8">
+                                    <Expander x:Name="ExpBuilderDeviceDetails" Header="⚙️ Cihaz Detayları &amp; RS-485 Kılavuz Notları (İsteğe Bağlı)" IsExpanded="False" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextMain}">
+                                        <StackPanel Margin="0,6,0,2">
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="130"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderVendor" Text="Üretici (Marka):" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderVendor" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBox x:Name="TxtBuilderVendor" Grid.Column="1" Text="{Binding BuilderVendorName}" Height="24" Padding="4,2" VerticalContentAlignment="Center"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="130"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="68"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderModel" Text="Model Kodu:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderModel" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBox x:Name="TxtBuilderProductCode" Grid.Column="1" Text="{Binding BuilderProductCode}" Height="24" Padding="4,2" VerticalContentAlignment="Center" Margin="0,0,6,0"/>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderRev" Text="Sürüm:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderRev" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBox x:Name="TxtBuilderRevision" Grid.Column="3" Text="{Binding BuilderRevision}" Height="24" Padding="4,2" VerticalContentAlignment="Center"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="130"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderDefaults" Text="Varsayılan Endian:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderDefEndian" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <ComboBox x:Name="CmbBuilderDefaultEndian" Grid.Column="1" ItemsSource="{Binding BuilderByteOrders}" SelectedItem="{Binding BuilderDefaultByteOrder}" Height="24" VerticalContentAlignment="Center"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="130"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="72"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderPollMs" Text="Periyot (ms):" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderPollMs" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBox x:Name="TxtBuilderPollMs" Grid.Column="1" Text="{Binding BuilderPollIntervalMs}" Height="24" Padding="4,2" VerticalContentAlignment="Center" Margin="0,0,6,0"/>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderTimeoutMs" Text="Timeout (ms):" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderTimeoutMs" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBox x:Name="TxtBuilderTimeoutMs" Grid.Column="3" Text="{Binding BuilderTimeoutMs}" Height="24" Padding="4,2" VerticalContentAlignment="Center"/>
+                                            </Grid>
+
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
+                                                <TextBlock x:Name="LblBuilderDesc" Text="RS-485 Pin &amp; Haberleşme Açıklaması (Kılavuz Özeti):" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <Border x:Name="InfoBuilderDesc" Style="{StaticResource InfoBadgeBorder}">
+                                                    <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBox x:Name="TxtBuilderDesc"
+                                                     Text="{Binding BuilderDescription, UpdateSourceTrigger=PropertyChanged}"
+                                                     Height="44"
+                                                     Padding="4,3"
+                                                     TextWrapping="Wrap"
+                                                     AcceptsReturn="True"
+                                                     VerticalScrollBarVisibility="Auto"/>
+                                        </StackPanel>
+                                    </Expander>
+                                </Border>
+
+                                <!-- ==================== METHOD 2 (AT TOP OF REGISTER ENTRY): PDF LINE COPY-PASTE & AUTO-PARSE ==================== -->
+                                <Border Background="{DynamicResource BgCard}" BorderBrush="#0284C7" BorderThickness="1.5" CornerRadius="6" Padding="8,7" Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,4">
+                                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                                <Button x:Name="BtnBuilderParsePdf"
+                                                        Content="🪄 Parse Et (Kutulara Doldur)"
+                                                        Command="{Binding ParseBuilderPdfLineCommand}"
+                                                        Style="{StaticResource PrimaryBtn}"
+                                                        Padding="10,3"
+                                                        Margin="0,0,4,0"/>
+                                                <Button x:Name="BtnBuilderClearPdf"
+                                                        Content="✕"
+                                                        Command="{Binding ClearBuilderPdfPasteCommand}"
+                                                        Style="{StaticResource SecondaryBtn}"
+                                                        Padding="7,3"/>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock x:Name="LblBuilderPdfTitle"
+                                                           Text="🪄 PDF Satırı Yapıştır &amp; Çözümle"
+                                                           FontWeight="Bold"
+                                                           FontSize="12.5"
+                                                           Foreground="{DynamicResource TextAccent}"
+                                                           VerticalAlignment="Center"/>
+                                                <Border x:Name="InfoBuilderPdfPaste" Style="{StaticResource InfoBadgeBorder}">
+                                                    <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                </Border>
+                                            </StackPanel>
+                                        </DockPanel>
+
+                                        <TextBox x:Name="TxtBuilderPdfPaste"
+                                                 Text="{Binding BuilderPdfPasteText, UpdateSourceTrigger=PropertyChanged}"
+                                                 Height="48"
+                                                 Padding="5,3"
+                                                 FontFamily="Consolas"
+                                                 FontSize="11.5"
+                                                 TextWrapping="Wrap"
+                                                 AcceptsReturn="True"
+                                                 VerticalScrollBarVisibility="Auto"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- ==================== METHOD 1: SIMPLE 4-FIELD QUICK PARAMETER ENTRY ==================== -->
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+                                    <TextBlock x:Name="LblBuilderRegTitle"
+                                               Text="⚡ 2. Hızlı Parametre (Register) Girişi"
+                                               FontWeight="Bold"
+                                               FontSize="13"
+                                               Foreground="{DynamicResource TextAccent}"
+                                               VerticalAlignment="Center"/>
+                                    <Border x:Name="InfoBuilderRegTitle" Style="{StaticResource InfoBadgeBorder}">
+                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Quick Box 1: Address (Auto-detects 40001, 40001(0000), 31001, 00001, 0x2000, 0) + Live Detected Area/Access Preview -->
+                                <Grid Margin="0,0,0,5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="135"/>
+                                        <ColumnDefinition Width="105"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="LblBuilderRegAddr" Text="1) Adres:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Border x:Name="InfoBuilderRegAddr" Style="{StaticResource InfoBadgeBorder}">
+                                            <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBox x:Name="TxtBuilderRegAddr"
+                                             Grid.Column="1"
+                                             Text="{Binding BuilderRegAddressText, UpdateSourceTrigger=PropertyChanged}"
+                                             Height="25"
+                                             Padding="5,2"
+                                             FontFamily="Consolas"
+                                             FontWeight="Bold"
+                                             VerticalContentAlignment="Center"
+                                             Margin="0,0,6,0"/>
+                                    <Border Grid.Column="2" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding BuilderAddressPreviewText}"
+                                                   FontFamily="Consolas"
+                                                   FontSize="10.8"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextAccent}"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </Border>
+                                </Grid>
+
+                                <!-- Quick Box 2: Parameter Name -->
+                                <Grid Margin="0,0,0,5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="135"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="LblBuilderRegName" Text="2) Parametre Adı *:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Border x:Name="InfoBuilderRegName" Style="{StaticResource InfoBadgeBorder}">
+                                            <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBox x:Name="TxtBuilderRegName" Grid.Column="1" Text="{Binding BuilderRegName, UpdateSourceTrigger=PropertyChanged}" Height="25" Padding="5,2" VerticalContentAlignment="Center"/>
+                                </Grid>
+
+                                <!-- Quick Box 3: Simple Data & Decimal Preset (Automatically sets DataType, Length, Scale) -->
+                                <Grid Margin="0,0,0,5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="135"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="LblBuilderQuickFormat" Text="3) Veri &amp; Ondalık:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Border x:Name="InfoBuilderQuickFormat" Style="{StaticResource InfoBadgeBorder}">
+                                            <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <ComboBox x:Name="CmbBuilderQuickFormat"
+                                              Grid.Column="1"
+                                              ItemsSource="{Binding BuilderQuickFormatOptions}"
+                                              SelectedIndex="{Binding BuilderQuickFormatIndex}"
+                                              Height="25"
+                                              VerticalContentAlignment="Center"/>
+                                </Grid>
+
+                                <!-- Quick Box 4: Unit & Optional Short Note -->
+                                <Grid Margin="0,0,0,7">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="135"/>
+                                        <ColumnDefinition Width="75"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="LblBuilderRegUnit" Text="4) Birim (°C/Hz):" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Border x:Name="InfoBuilderRegUnit" Style="{StaticResource InfoBadgeBorder}">
+                                            <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBox x:Name="TxtBuilderRegUnit" Grid.Column="1" Text="{Binding BuilderRegUnit}" Height="25" Padding="5,2" VerticalContentAlignment="Center" Margin="0,0,6,0"/>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="LblBuilderRegDesc" Text="Not:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Border x:Name="InfoBuilderRegDesc" Style="{StaticResource InfoBadgeBorder}">
+                                            <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBox x:Name="TxtBuilderRegDesc" Grid.Column="3" Text="{Binding BuilderRegDescription}" Height="25" Padding="5,2" VerticalContentAlignment="Center"/>
+                                </Grid>
+
+                                <!-- ==================== COLLAPSIBLE ADVANCED SETTINGS (ENDIAN, AREA, ACCESS, SCALE/OFFSET, ALARMS, BIT LABELS) ==================== -->
+                                <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="5" Padding="7,5" Margin="0,0,0,8">
+                                    <Expander x:Name="ExpBuilderAdvanced"
+                                              Header="⚙️ Gelişmiş Ayarlar (Bölge, Endian, Erişim, Scale/Ofset, Alarm, Bitler)"
+                                              IsExpanded="False"
+                                              FontWeight="SemiBold"
+                                              FontSize="11.5"
+                                              Foreground="{DynamicResource TextMain}">
+                                        <StackPanel Margin="0,7,0,2">
+                                            <!-- Adv Row 1: Modbus Area & 1-Based -->
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="130"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderRegArea" Text="Modbus Bölgesi:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderRegArea" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <ComboBox x:Name="CmbBuilderRegArea" Grid.Column="1" ItemsSource="{Binding ScanAreas}" SelectedItem="{Binding BuilderRegArea}" Height="24" VerticalContentAlignment="Center" Margin="0,0,6,0"/>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <CheckBox x:Name="ChkBuilderOneBased" Content="1-Tabanlı" IsChecked="{Binding BuilderRegInputIsOneBased}" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderOneBased" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <!-- Adv Row 2: Data Type & Length -->
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="130"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="50"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderRegType" Text="Veri Tipi:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderRegType" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <ComboBox x:Name="CmbBuilderRegType" Grid.Column="1" ItemsSource="{Binding BuilderDataTypes}" SelectedItem="{Binding BuilderRegDataType}" Height="24" VerticalContentAlignment="Center" Margin="0,0,6,0"/>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderRegLen" Text="Boyut:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderRegLen" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBox x:Name="TxtBuilderRegLen" Grid.Column="3" Text="{Binding BuilderRegLength}" Height="24" Padding="4,2" VerticalContentAlignment="Center"/>
+                                            </Grid>
+
+                                            <!-- Adv Row 3: Endian & Access -->
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="130"/>
+                                                    <ColumnDefinition Width="82"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderRegEndian" Text="Endian (Sıra):" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderRegEndian" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <ComboBox x:Name="CmbBuilderRegEndian" Grid.Column="1" ItemsSource="{Binding BuilderByteOrders}" SelectedItem="{Binding BuilderRegByteOrder}" Height="24" VerticalContentAlignment="Center" Margin="0,0,6,0"/>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderRegAccess" Text="Erişim:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderRegAccess" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <ComboBox x:Name="CmbBuilderRegAccess" Grid.Column="3" ItemsSource="{Binding BuilderAccessOptions}" SelectedItem="{Binding BuilderRegAccess}" Height="24" VerticalContentAlignment="Center"/>
+                                            </Grid>
+
+                                            <!-- Adv Row 4: Manual Scale & Offset -->
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="130"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderRegScale" Text="Scale (Ölçek):" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderRegScale" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBox x:Name="TxtBuilderRegScale" Grid.Column="1" Text="{Binding BuilderRegScaleText, UpdateSourceTrigger=PropertyChanged}" Height="24" Padding="4,2" VerticalContentAlignment="Center" Margin="0,0,6,0"/>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderRegOffset" Text="Ofset:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderRegOffset" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBox x:Name="TxtBuilderRegOffset" Grid.Column="3" Text="{Binding BuilderRegOffsetText}" Height="24" Padding="4,2" VerticalContentAlignment="Center"/>
+                                            </Grid>
+
+                                            <!-- Adv Row 5: Alarm Low & Alarm High -->
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="130"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderRegAlarms" Text="Alt Alarm:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderRegAlarmLow" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBox x:Name="TxtBuilderRegAlarmLow" Grid.Column="1" Text="{Binding BuilderRegAlarmLowText}" Height="24" Padding="4,2" VerticalContentAlignment="Center" Margin="0,0,6,0"/>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderRegAlarmHigh" Text="Üst Alarm:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderRegAlarmHigh" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBox x:Name="TxtBuilderRegAlarmHigh" Grid.Column="3" Text="{Binding BuilderRegAlarmHighText}" Height="24" Padding="4,2" VerticalContentAlignment="Center"/>
+                                            </Grid>
+
+                                            <!-- Adv Row 6: Bit Labels -->
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="130"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderRegBits" Text="Bit Etiketleri:" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderRegBits" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBox x:Name="TxtBuilderRegBits" Grid.Column="1" Text="{Binding BuilderRegBitLabelsText}" Height="24" Padding="4,2" FontFamily="Consolas" VerticalContentAlignment="Center"/>
+                                            </Grid>
+
+                                            <!-- Adv Row 7: Short Technical ID -->
+                                            <Grid Margin="0,0,0,2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="130"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="LblBuilderRegId" Text="Kısa Kod (ID):" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <Border x:Name="InfoBuilderRegId" Style="{StaticResource InfoBadgeBorder}">
+                                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBox x:Name="TxtBuilderRegId" Grid.Column="1" Text="{Binding BuilderRegId, UpdateSourceTrigger=PropertyChanged}" Height="24" Padding="4,2" FontFamily="Consolas" VerticalContentAlignment="Center"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Expander>
+                                </Border>
+
+                                <!-- Reg Action Buttons -->
+                                <DockPanel>
+                                    <Border x:Name="InfoBuilderRegActions" Style="{StaticResource InfoBadgeBorder}" DockPanel.Dock="Right" Margin="6,0,2,0">
+                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                    </Border>
+                                    <UniformGrid Columns="3">
+                                        <Button x:Name="BtnBuilderAddReg" Content="➕ Listeye Ekle" Command="{Binding AddBuilderRegisterCommand}" Style="{StaticResource SuccessBtn}" Padding="8,6" Margin="0,0,4,0"/>
+                                        <Button x:Name="BtnBuilderUpdateReg" Content="✏️ Seçiliyi Güncelle" Command="{Binding UpdateSelectedBuilderRegisterCommand}" Style="{StaticResource PrimaryBtn}" Padding="8,6" Margin="0,0,4,0"/>
+                                        <Button x:Name="BtnBuilderDeleteReg" Content="🗑 Seçiliyi Sil" Command="{Binding DeleteSelectedBuilderRegisterCommand}" Style="{StaticResource DangerBtn}" Padding="8,6"/>
+                                    </UniformGrid>
+                                </DockPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+
+                    <!-- Resizable Vertical Splitter -->
+                    <GridSplitter Grid.Column="1" Style="{StaticResource VerticalSplitterStyle}"/>
+
+                    <!-- RIGHT COLUMN: PROFILE REGISTERS TABLE & SAVE/EXPORT TOOLBAR -->
+                    <Border Grid.Column="2" Style="{StaticResource SubCardBorder}" Padding="10">
+                        <DockPanel>
+                            <!-- Top Action Toolbar -->
+                            <Border DockPanel.Dock="Top" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="5" Padding="8,6" Margin="0,0,0,6">
+                                <WrapPanel VerticalAlignment="Center">
+                                    <Button x:Name="BtnBuilderNew" Content="📄 Yeni Boş Profil" Command="{Binding NewBuilderProfileCommand}" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnBuilderLoadActive" Content="📥 Aktif Profili Düzenlemeye Al" Command="{Binding LoadActiveProfileToBuilderCommand}" Style="{StaticResource PrimaryBtn}" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnBuilderMoveUp" Content="⬆️ Yukarı" Command="{Binding MoveBuilderRegisterUpCommand}" Style="{StaticResource SecondaryBtn}" Margin="0,0,4,0"/>
+                                    <Button x:Name="BtnBuilderMoveDown" Content="⬇️ Aşağı" Command="{Binding MoveBuilderRegisterDownCommand}" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0"/>
+                                    <Button x:Name="BtnBuilderSaveCatalog" Content="✅ Kütüphaneye Kaydet &amp; Canlı İzlemeye Yükle" Command="{Binding SaveBuilderProfileToCatalogCommand}" Style="{StaticResource SuccessBtn}" Padding="12,5" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnBuilderSaveAs" Content="💾 Farklı Kaydet (.json)" Click="SaveBuilderProfileAs_Click" Style="{StaticResource PurpleBtn}" Padding="10,5" Margin="0,0,4,0"/>
+                                    <Border x:Name="InfoBuilderRightToolbar" Style="{StaticResource InfoBadgeBorder}">
+                                        <TextBlock Style="{StaticResource InfoBadgeText}"/>
+                                    </Border>
+                                </WrapPanel>
+                            </Border>
+
+                            <!-- Status Feedback Banner -->
+                            <Border DockPanel.Dock="Top" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderCard}" BorderThickness="1" CornerRadius="4" Padding="8,4" Margin="0,0,0,6">
+                                <DockPanel>
+                                    <Border Background="#0284C7" CornerRadius="4" Padding="7,1" DockPanel.Dock="Right">
+                                        <TextBlock Text="{Binding BuilderRegisters.Count}" Foreground="White" FontWeight="Bold" FontSize="11.5"/>
+                                    </Border>
+                                    <TextBlock Text="{Binding BuilderStatusText}" Foreground="{DynamicResource TextAccent}" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                </DockPanel>
+                            </Border>
+
+                            <!-- Profile Registers DataGrid -->
+                            <DataGrid ItemsSource="{Binding BuilderRegisters}"
+                                      SelectedItem="{Binding SelectedBuilderRegister}"
+                                      AutoGenerateColumns="False"
+                                      CanUserAddRows="False">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn x:Name="ColBldName" Header="Parametre Adı" Binding="{Binding Name}" Width="170" FontWeight="SemiBold"/>
+                                    <DataGridTextColumn x:Name="ColBldArea" Header="Bölge" Binding="{Binding Area}" Width="100"/>
+                                    <DataGridTextColumn x:Name="ColBldFc" Header="FC (Oku/Yaz)" Binding="{Binding FunctionCodeSummary, Mode=OneWay}" IsReadOnly="True" Width="76" FontFamily="Consolas" FontWeight="SemiBold"/>
+                                    <DataGridTextColumn x:Name="ColBldAddr" Header="Offset (0-Baz)" Binding="{Binding Address}" Width="80" FontFamily="Consolas" FontWeight="Bold"/>
+                                    <DataGridTextColumn x:Name="ColBldHex" Header="Hex" Binding="{Binding HexAddress, Mode=OneWay}" IsReadOnly="True" Width="60" FontFamily="Consolas"/>
+                                    <DataGridTextColumn x:Name="ColBldHmi" Header="HMI (Monitouch)" Binding="{Binding HmiMonitouchAddress, Mode=OneWay}" IsReadOnly="True" Width="95" FontFamily="Consolas" FontWeight="SemiBold"/>
+                                    <DataGridTextColumn x:Name="ColBldModicon" Header="Modicon (1-Baz)" Binding="{Binding ModiconAddress, Mode=OneWay}" IsReadOnly="True" Width="92" FontFamily="Consolas"/>
+                                    <DataGridTextColumn x:Name="ColBldType" Header="Tip" Binding="{Binding DataType}" Width="64"/>
+                                    <DataGridTextColumn x:Name="ColBldLen" Header="Boyut" Binding="{Binding Length}" Width="44"/>
+                                    <DataGridTextColumn x:Name="ColBldEndian" Header="Endian" Binding="{Binding ByteOrder}" Width="54"/>
+                                    <DataGridTextColumn x:Name="ColBldAccess" Header="Erişim" Binding="{Binding Access}" Width="72"/>
+                                    <DataGridTextColumn x:Name="ColBldScale" Header="Scale" Binding="{Binding Scale}" Width="52"/>
+                                    <DataGridTextColumn x:Name="ColBldUnit" Header="Birim" Binding="{Binding Unit}" Width="48"/>
+                                    <DataGridTextColumn x:Name="ColBldBits" Header="Bit Etiketleri" Binding="{Binding BitLabelsText}" Width="125"/>
+                                    <DataGridTextColumn x:Name="ColBldDesc" Header="Açıklama" Binding="{Binding Description}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
                 </Grid>
             </TabItem>
 

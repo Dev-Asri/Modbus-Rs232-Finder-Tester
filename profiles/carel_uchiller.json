@@ -1,11 +1,12 @@
-{
+﻿{
   "schemaVersion": "1.0",
   "profileId": "carel-uchiller-v1",
   "deviceInfo": {
-    "name": "Carel μCHILLER (CFM Kılavuz Örneği)",
+    "name": "Carel \u03BCCHILLER (CFM K\u0131lavuz \u00D6rne\u011Fi)",
     "vendorName": "Carel",
     "productCode": "uCHILLER",
     "revision": "1.0",
+    "description": "",
     "autoMatchFc43": false
   },
   "defaults": {
@@ -15,22 +16,32 @@
     "timeoutMs": 1000,
     "retryCount": 2
   },
+  "notes": "",
   "registers": [
     {
       "id": "u059_remote_on_off_logic",
-      "name": "U059 Remote ON/OFF Giriş Mantığı",
+      "name": "U059 Remote ON/OFF Giri\u015F Mant\u0131\u011F\u0131",
       "area": "Coil",
       "functionCode": 1,
       "writeFunctionCode": 5,
       "address": 10,
       "length": 1,
       "dataType": "Bool",
+      "byteOrder": "ABCD",
+      "scale": 1,
+      "offset": 0,
+      "unit": "",
       "access": "ReadWrite",
-      "description": "CS010 — Remote ON/OFF: input logic (0=NO, 1=NC, Varsayılan: 1)"
+      "description": "CS010 \u2014 Remote ON/OFF: input logic (0=NO, 1=NC, Varsay\u0131lan: 1)",
+      "hexAddress": "0x000A",
+      "modiconAddress": "00011",
+      "hmiMonitouchAddress": "0-00011",
+      "functionCodeSummary": "x01 / x05",
+      "plcAddressSummary": "Offset: 10 (0x000A) | Oku: FC01 (x01) | Yaz: FC05 (x05)"
     },
     {
       "id": "hc17_id2_config_circuit2",
-      "name": "Hc17 ID2 Yapılandırması (Devre 2)",
+      "name": "Hc17 ID2 Yap\u0131land\u0131rmas\u0131 (Devre 2)",
       "area": "HoldingRegister",
       "functionCode": 3,
       "writeFunctionCode": 6,
@@ -38,16 +49,22 @@
       "length": 1,
       "dataType": "Int16",
       "byteOrder": "ABCD",
-      "scale": 1.0,
-      "offset": 0.0,
+      "scale": 1,
+      "offset": 0,
+      "unit": "",
       "access": "ReadWrite",
       "minValue": 0,
       "maxValue": 10,
-      "description": "HR300 (INT) — ID2 configuration (Circuit 2), Varsayılan: 2"
+      "description": "HR300 (INT) \u2014 ID2 configuration (Circuit 2), Varsay\u0131lan: 2",
+      "hexAddress": "0x012C",
+      "modiconAddress": "40301",
+      "hmiMonitouchAddress": "4-00301",
+      "functionCodeSummary": "x03 / x06",
+      "plcAddressSummary": "Offset: 300 (0x012C) | Oku: FC03 (x03) | Yaz: FC06 (x06)"
     },
     {
       "id": "setc_cooling_setpoint",
-      "name": "SEtC Soğutma Set Noktası",
+      "name": "SEtC So\u011Futma Set Noktas\u0131",
       "area": "HoldingRegister",
       "functionCode": 3,
       "writeFunctionCode": 16,
@@ -55,11 +72,16 @@
       "length": 2,
       "dataType": "Float32",
       "byteOrder": "ABCD",
-      "scale": 1.0,
-      "offset": 0.0,
-      "unit": "°C",
+      "scale": 1,
+      "offset": 0,
+      "unit": "\u00B0C",
       "access": "ReadWrite",
-      "description": "HR307 (2R / REAL) — Cooling set point (Float AB CD, Varsayılan: 7.0 °C)"
+      "description": "HR307 (2R / REAL) \u2014 Cooling set point (Float AB CD, Varsay\u0131lan: 7.0 \u00B0C)",
+      "hexAddress": "0x0133",
+      "modiconAddress": "40308",
+      "hmiMonitouchAddress": "4-00308",
+      "functionCodeSummary": "x03 / x16",
+      "plcAddressSummary": "Offset: 307 (0x0133) | Oku: FC03 (x03) | Yaz: FC16 (x16)"
     }
   ]
 }

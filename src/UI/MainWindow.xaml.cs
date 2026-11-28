@@ -274,6 +274,26 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void SaveBuilderProfileAs_Click(object sender, RoutedEventArgs e)
+    {
+        bool isEn = string.Equals(_currentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+        string suggested = string.IsNullOrWhiteSpace(_viewModel.BuilderProfileId)
+            ? "custom_device.json"
+            : $"{_viewModel.BuilderProfileId}.json";
+
+        var dialog = new SaveFileDialog
+        {
+            Title = isEn ? "Save Custom Device Profile As" : "Oluşturulan Cihaz Profilini Farklı Kaydet",
+            Filter = "JSON (*.json)|*.json|YAML (*.yaml)|*.yaml|CSV (*.csv)|*.csv",
+            FileName = suggested
+        };
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            await _viewModel.SaveBuilderProfileToCustomPathAsync(dialog.FileName);
+        }
+    }
+
     private void OpenImportWizard_Click(object sender, RoutedEventArgs e)
     {
         var wizard = new ImportWizardWindow(_viewModel.CreateImportWizardViewModel())
@@ -638,7 +658,72 @@ public partial class MainWindow : Window
         if (TabSniffer != null) TabSniffer.Header = "📡 Hex Sniffer";
         if (TabTrendLog != null) TabTrendLog.Header = isEn ? "📈 Trend & Data Logging" : "📈 Trend ve Veri Kaydı";
         if (TabAlarmsLogs != null) TabAlarmsLogs.Header = isEn ? "🔔 Alarms & System Log" : "🔔 Alarmlar ve Günlük";
+        if (TabProfileBuilder != null) TabProfileBuilder.Header = isEn ? "🛠️ Profile Builder" : "🛠️ Profil Oluşturucu";
         if (TabThemeLangHelp != null) TabThemeLangHelp.Header = isEn ? "🎨 Theme-Lang-Help" : "🎨 Tema-Dil-Yardım";
+        if (BtnGoProfileBuilder != null) BtnGoProfileBuilder.Content = isEn ? "🛠️ Create Profile" : "🛠️ Manuel Profil Oluştur";
+
+        // Tab 7: Manual Profile Builder
+        if (LblBuilderMetaTitle != null) LblBuilderMetaTitle.Text = isEn ? "📋 1. Device & Profile Info" : "📋 1. Cihaz ve Profil Bilgisi";
+        if (LblBuilderTooltipHint != null) LblBuilderTooltipHint.Text = isEn
+            ? "💡 Hover your mouse over the blue circular (i) icon next to any field for detailed explanations and examples."
+            : "💡 Detaylı açıklama ve örnekler için alanların yanındaki mavi (i) sembolünün üzerine gelin.";
+        if (LblBuilderDevName != null) LblBuilderDevName.Text = isEn ? "Device Name *:" : "Cihaz Adı *:";
+        if (LblBuilderProfId != null) LblBuilderProfId.Text = isEn ? "Profile ID (File):" : "Profil ID (Dosya):";
+        if (ExpBuilderDeviceDetails != null) ExpBuilderDeviceDetails.Header = isEn
+            ? "⚙️ Device Details & RS-485 Wiring Notes (Optional)"
+            : "⚙️ Cihaz Detayları & RS-485 Kılavuz Notları (İsteğe Bağlı)";
+        if (LblBuilderVendor != null) LblBuilderVendor.Text = isEn ? "Vendor (Brand):" : "Üretici (Marka):";
+        if (LblBuilderModel != null) LblBuilderModel.Text = isEn ? "Model Code:" : "Model Kodu:";
+        if (LblBuilderRev != null) LblBuilderRev.Text = isEn ? "Rev:" : "Sürüm:";
+        if (LblBuilderDefaults != null) LblBuilderDefaults.Text = isEn ? "Default Endian:" : "Varsayılan Endian:";
+        if (LblBuilderPollMs != null) LblBuilderPollMs.Text = isEn ? "Poll (ms):" : "Periyot (ms):";
+        if (LblBuilderTimeoutMs != null) LblBuilderTimeoutMs.Text = "Timeout (ms):";
+        if (LblBuilderDesc != null) LblBuilderDesc.Text = isEn ? "RS-485 Pinout & Setup Guide (Description):" : "RS-485 Pin & Haberleşme Açıklaması (Kılavuz Özeti):";
+        if (LblBuilderPdfTitle != null) LblBuilderPdfTitle.Text = isEn ? "🪄 Paste PDF Line & Auto-Parse" : "🪄 PDF Satırı Yapıştır & Çözümle";
+        if (BtnBuilderParsePdf != null) BtnBuilderParsePdf.Content = isEn ? "🪄 Parse Line (Fill Boxes)" : "🪄 Parse Et (Kutulara Doldur)";
+        if (LblBuilderRegTitle != null) LblBuilderRegTitle.Text = isEn ? "⚡ 2. Quick Parameter (Register) Entry" : "⚡ 2. Hızlı Parametre (Register) Girişi";
+        if (LblBuilderRegAddr != null) LblBuilderRegAddr.Text = isEn ? "1) Address:" : "1) Adres:";
+        if (LblBuilderRegName != null) LblBuilderRegName.Text = isEn ? "2) Param Name *:" : "2) Parametre Adı *:";
+        if (LblBuilderQuickFormat != null) LblBuilderQuickFormat.Text = isEn ? "3) Data & Scale:" : "3) Veri & Ondalık:";
+        if (LblBuilderRegUnit != null) LblBuilderRegUnit.Text = isEn ? "4) Unit (°C/Hz):" : "4) Birim (°C/Hz):";
+        if (LblBuilderRegDesc != null) LblBuilderRegDesc.Text = isEn ? "Note:" : "Not:";
+        if (ExpBuilderAdvanced != null) ExpBuilderAdvanced.Header = isEn
+            ? "⚙️ Advanced Settings (Area, Endian, Access, Scale/Offset, Alarms, Bits)"
+            : "⚙️ Gelişmiş Ayarlar (Bölge, Endian, Erişim, Scale/Ofset, Alarm, Bitler)";
+        if (LblBuilderRegId != null) LblBuilderRegId.Text = isEn ? "Short ID:" : "Kısa Kod (ID):";
+        if (LblBuilderRegArea != null) LblBuilderRegArea.Text = isEn ? "Modbus Area:" : "Modbus Bölgesi:";
+        if (ChkBuilderOneBased != null) ChkBuilderOneBased.Content = isEn ? "1-Based" : "1-Tabanlı";
+        if (LblBuilderRegType != null) LblBuilderRegType.Text = isEn ? "Data Type:" : "Veri Tipi:";
+        if (LblBuilderRegLen != null) LblBuilderRegLen.Text = isEn ? "Len:" : "Boyut:";
+        if (LblBuilderRegEndian != null) LblBuilderRegEndian.Text = isEn ? "Endian (Order):" : "Endian (Sıra):";
+        if (LblBuilderRegAccess != null) LblBuilderRegAccess.Text = isEn ? "Access:" : "Erişim:";
+        if (LblBuilderRegScale != null) LblBuilderRegScale.Text = isEn ? "Scale (Factor):" : "Scale (Ölçek):";
+        if (LblBuilderRegOffset != null) LblBuilderRegOffset.Text = isEn ? "Offset:" : "Ofset:";
+        if (LblBuilderRegAlarms != null) LblBuilderRegAlarms.Text = isEn ? "Alarm Low:" : "Alt Alarm:";
+        if (LblBuilderRegAlarmHigh != null) LblBuilderRegAlarmHigh.Text = isEn ? "Alarm High:" : "Üst Alarm:";
+        if (LblBuilderRegBits != null) LblBuilderRegBits.Text = isEn ? "Bit Labels:" : "Bit Etiketleri:";
+        if (BtnBuilderAddReg != null) BtnBuilderAddReg.Content = isEn ? "➕ Add to List" : "➕ Listeye Ekle";
+        if (BtnBuilderUpdateReg != null) BtnBuilderUpdateReg.Content = isEn ? "✏️ Update Selected" : "✏️ Seçiliyi Güncelle";
+        if (BtnBuilderDeleteReg != null) BtnBuilderDeleteReg.Content = isEn ? "🗑 Delete Selected" : "🗑 Seçiliyi Sil";
+        if (BtnBuilderNew != null) BtnBuilderNew.Content = isEn ? "📄 New Blank Profile" : "📄 Yeni Boş Profil";
+        if (BtnBuilderLoadActive != null) BtnBuilderLoadActive.Content = isEn ? "📥 Load Active Profile to Edit" : "📥 Aktif Profili Düzenlemeye Al";
+        if (BtnBuilderMoveUp != null) BtnBuilderMoveUp.Content = isEn ? "⬆️ Up" : "⬆️ Yukarı";
+        if (BtnBuilderMoveDown != null) BtnBuilderMoveDown.Content = isEn ? "⬇️ Down" : "⬇️ Aşağı";
+        if (BtnBuilderSaveCatalog != null) BtnBuilderSaveCatalog.Content = isEn ? "✅ Save to Library & Load into Monitor" : "✅ Kütüphaneye Kaydet & Canlı İzlemeye Yükle";
+        if (BtnBuilderSaveAs != null) BtnBuilderSaveAs.Content = isEn ? "💾 Save As (.json)" : "💾 Farklı Kaydet (.json)";
+        if (ColBldName != null) ColBldName.Header = isEn ? "Parameter Name" : "Parametre Adı";
+        if (ColBldArea != null) ColBldArea.Header = isEn ? "Area" : "Bölge";
+        if (ColBldFc != null) ColBldFc.Header = isEn ? "FC (R/W)" : "FC (Oku/Yaz)";
+        if (ColBldAddr != null) ColBldAddr.Header = isEn ? "Offset (0-Base)" : "Offset (0-Baz)";
+        if (ColBldHmi != null) ColBldHmi.Header = "HMI (Monitouch)";
+        if (ColBldModicon != null) ColBldModicon.Header = isEn ? "Modicon (1-Base)" : "Modicon (1-Baz)";
+        if (ColBldType != null) ColBldType.Header = isEn ? "Type" : "Tip";
+        if (ColBldLen != null) ColBldLen.Header = isEn ? "Len" : "Boyut";
+        if (ColBldAccess != null) ColBldAccess.Header = isEn ? "Access" : "Erişim";
+        if (ColBldUnit != null) ColBldUnit.Header = isEn ? "Unit" : "Birim";
+        if (ColBldBits != null) ColBldBits.Header = isEn ? "Bit Labels" : "Bit Etiketleri";
+        if (ColBldDesc != null) ColBldDesc.Header = isEn ? "Description" : "Açıklama";
+        ApplyProfileBuilderTooltips(isEn);
 
         // Tab 0: Connection Settings
         if (LblConnCardTitle != null) LblConnCardTitle.Text = isEn ? "🔌 Connection Parameters" : "🔌 Bağlantı Parametreleri";
@@ -678,7 +763,10 @@ public partial class MainWindow : Window
         if (BtnManualExec != null) BtnManualExec.Content = isEn ? "Execute" : "Çalıştır";
 
         if (ColRegName != null) ColRegName.Header = isEn ? "Parameter Name" : "Parametre Adı";
-        if (ColRegAddr != null) ColRegAddr.Header = isEn ? "Address" : "Adres";
+        if (ColRegFc != null) ColRegFc.Header = isEn ? "FC (R/W)" : "FC (Oku/Yaz)";
+        if (ColRegAddr != null) ColRegAddr.Header = isEn ? "Offset (0-Base)" : "Offset (0-Baz)";
+        if (ColRegHmi != null) ColRegHmi.Header = "HMI (Monitouch)";
+        if (ColRegModicon != null) ColRegModicon.Header = isEn ? "Modicon (1-Base)" : "Modicon (1-Baz)";
         if (ColRegType != null) ColRegType.Header = isEn ? "Type" : "Tip";
         if (ColRegAccess != null) ColRegAccess.Header = isEn ? "Access" : "Erişim";
         if (ColRegVal != null) ColRegVal.Header = isEn ? "Value" : "Değer";
@@ -688,6 +776,7 @@ public partial class MainWindow : Window
         if (ColRegBit != null) ColRegBit.Header = isEn ? "Bit / Status" : "Bit / Durum";
 
         if (LblSelectedParamTitle != null) LblSelectedParamTitle.Text = isEn ? "📌 Selected Parameter Details" : "📌 Seçili Parametre Detayı";
+        if (LblPlcHmiGuideTitle != null) LblPlcHmiGuideTitle.Text = isEn ? "📋 PLC & HMI Address Equivalents:" : "📋 PLC & HMI Adres Yazılış Karşılıkları:";
         if (LblReadValue != null) LblReadValue.Text = isEn ? "Current Value:" : "Okunan Değer:";
         if (LblQuickWrite != null) LblQuickWrite.Text = isEn ? "Write:" : "Değer Yaz:";
         if (BtnDetailSendWrite != null) BtnDetailSendWrite.Content = isEn ? "Send" : "Gönder";
@@ -844,6 +933,485 @@ public partial class MainWindow : Window
         UpdateDynamicActionButtons();
         if (_helpWindow is { IsVisible: true })
             _helpWindow.SetLanguage(_currentLanguage, notifyParent: false);
+    }
+
+    private void ApplyProfileBuilderTooltips(bool isEn)
+    {
+        // Tooltips are attached EXCLUSIVELY to the circular (i) badge next to each field!
+        SetTip(InfoBuilderMetaTitle, isEn
+            ? "📋 1. DEVICE & PROFILE HEADER METADATA\n" +
+              "Defines the identity, manufacturer details, default communication parameters, and wiring notes of the device profile.\n" +
+              "These fields correspond to 'profileId', 'deviceInfo', 'defaults', and 'notes' in the JSON profile schema."
+            : "📋 1. CİHAZ VE PROFİL ÜST BİLGİLERİ\n" +
+              "Oluşturduğunuz cihaz profilinin kimlik, üretici, varsayılan haberleşme ve RS-485 bağlantı kılavuzu bilgilerini içerir.\n" +
+              "Bu alanlar JSON profil dosyasındaki 'profileId', 'deviceInfo', 'defaults' ve 'notes' bölümlerini oluşturur.");
+
+        SetTip(InfoBuilderDevName, isEn
+            ? "🏷️ DEVICE NAME (Required)\n" +
+              "• WHAT IS IT? The human-readable device/model title displayed in the '📋 Device Profile' dropdown list.\n" +
+              "• WHAT TO WRITE? Write the brand, model, and device category clearly.\n" +
+              "• EXAMPLES:\n" +
+              "  - 'Omron 3G3MX2 VFD Inverter'\n" +
+              "  - 'Autonics TK4S Temperature Controller'\n" +
+              "  - 'Schneider PM5350 Energy Analyzer'\n" +
+              "  - 'Custom Machine PLC Map'"
+            : "🏷️ CİHAZ ADI (Zorunlu Alan)\n" +
+              "• NEDİR? Programın '📋 Cihaz Profili' açılır listesinde (ComboBox) görünecek olan anlaşılır cihaz ve model adıdır.\n" +
+              "• NE YAZILMALI? Marka, model ve cihaz tipini birlikte yazmanız önerilir.\n" +
+              "• ÖRNEKLER:\n" +
+              "  - 'Omron 3G3MX2 VFD İnverter'\n" +
+              "  - 'Autonics TK4S Sıcaklık Kontrol Cihazı'\n" +
+              "  - 'Schneider PM5350 Enerji Analizörü'\n" +
+              "  - 'Özel Makine PLC Haritası'");
+
+        SetTip(InfoBuilderProfId, isEn
+            ? "🆔 PROFILE ID / FILE NAME (profileId)\n" +
+              "• WHAT IS IT? The unique identifier and file name (<profileId>.json) saved inside the 'profiles/' folder.\n" +
+              "• WHAT TO WRITE? Use lowercase letters, digits, and hyphens (-) without spaces (e.g. 'omron-3g3mx2-vfd').\n" +
+              "  If left blank or default, it is automatically generated from the Device Name."
+            : "🆔 PROFİL ID / DOSYA ADI (profileId)\n" +
+              "• NEDİR? Profilin 'profiles/' klasörüne kaydedilirken kullanılacak benzersiz kimliği ve dosya adıdır (<Profil_ID>.json).\n" +
+              "• NE YAZILMALI? Türkçe karakter ve boşluk içermeyen küçük harf, rakam ve tire (-) kullanılması önerilir.\n" +
+              "• ÖRNEKLER:\n" +
+              "  - 'omron-3g3mx2-vfd'  --> profiles/omron-3g3mx2-vfd.json olarak kaydedilir\n" +
+              "  - 'autonics-tk4s'\n" +
+              "  - 'ozel-plc-v1'");
+
+        SetTip(InfoBuilderVendor, isEn
+            ? "🏭 VENDOR / BRAND NAME (deviceInfo.vendorName)\n" +
+              "• WHAT IS IT? The manufacturer or brand name of the device.\n" +
+              "• WHY USE IT? Used for profile documentation and automatic FC 43/14 device identity matching.\n" +
+              "• EXAMPLES: 'Omron', 'Autonics', 'Carel', 'STAUFF', 'Siemens', 'Schneider', 'Delta'."
+            : "🏭 ÜRETİCİ / MARKA ADI (deviceInfo.vendorName)\n" +
+              "• NEDİR? Cihazın üretici firması veya markasıdır.\n" +
+              "• NEDEN YAZILIR? Profil dokümantasyonu ve FC 43/14 otomatik cihaz kimliği eşleştirmesi için kullanılır.\n" +
+              "• ÖRNEKLER: 'Omron', 'Autonics', 'Carel', 'STAUFF', 'Siemens', 'Schneider', 'Delta'.");
+
+        SetTip(InfoBuilderModel, isEn
+            ? "📦 MODEL / PRODUCT CODE (deviceInfo.productCode)\n" +
+              "• WHAT IS IT? The exact model or part number of the device.\n" +
+              "• EXAMPLES: '3G3MX2', 'TK4S-14RN', 'uChiller', 'PPC-04-plus', 'PM5350', 'S7-1200'."
+            : "📦 MODEL / ÜRÜN KODU (deviceInfo.productCode)\n" +
+              "• NEDİR? Cihazın tam model veya sipariş kodudur.\n" +
+              "• ÖRNEKLER: '3G3MX2', 'TK4S-14RN', 'uChiller', 'PPC-04-plus', 'PM5350', 'S7-1200'.");
+
+        SetTip(InfoBuilderRev, isEn
+            ? "🔖 REVISION / VERSION (deviceInfo.revision)\n" +
+              "• WHAT IS IT? Firmware revision of the device or version of this register map.\n" +
+              "• EXAMPLES: '1.0', 'v2.1', 'Rev.A'."
+            : "🔖 SÜRÜM / REVİZYON (deviceInfo.revision)\n" +
+              "• NEDİR? Cihazın yazılım versiyonu veya oluşturduğunuz profilin sürüm numarasıdır.\n" +
+              "• ÖRNEKLER: '1.0', 'v2.1', 'Rev.A'.");
+
+        SetTip(InfoBuilderDefEndian, isEn
+            ? "⚙️ DEFAULT ENDIAN / BYTE ORDER (defaults.defaultByteOrder)\n" +
+              "• WHAT IS IT? Default byte/word ordering applied to 32-bit (2 registers) and 64-bit (4 registers) values in this profile:\n" +
+              "  - ABCD (Big-Endian / Standard) : High Word first, Low Word second. Used by ~80% of devices (Omron, Siemens, Autonics, STAUFF, Delta).\n" +
+              "  - CDAB (Word-Swapped)          : Low Word first, High Word second. Used by Carel uChiller, Schneider, Modicon PLCs.\n" +
+              "  - BADC (Byte-Swapped)          : High/Low bytes swapped inside each 16-bit word.\n" +
+              "  - DCBA (Little-Endian)         : Both words and bytes reversed."
+            : "⚙️ VARSAYILAN ENDIAN / BAYT SIRALAMASI (defaults.defaultByteOrder)\n" +
+              "• NEDİR? Bu profilde 32-bit (2 register) ve 64-bit (4 register) veriler için varsayılan kelime/bayt dizilimidir:\n" +
+              "  - ABCD (Big-Endian / Standart) : İlk register Üst Kelime (HI), ikinci register Alt Kelime (LO). Cihazların %80'i (Omron, Siemens, Autonics, STAUFF, Delta) ABCD kullanır.\n" +
+              "  - CDAB (Word-Swapped / Kelime Ters): İlk register Alt Kelime (LO), ikinci register Üst Kelime (HI). Carel uChiller, Schneider Electric ve Modicon PLC'ler CDAB kullanır.\n" +
+              "  - BADC (Byte-Swapped)          : Her 16-bit kelimenin içindeki 2 bayt yer değiştirmiştir.\n" +
+              "  - DCBA (Little-Endian)         : Hem kelime hem bayt sırası tamamen terstir.");
+
+        SetTip(InfoBuilderPollMs, isEn
+            ? "⏱️ DEFAULT POLL INTERVAL (defaults.pollIntervalMs)\n" +
+              "• WHAT IS IT? How often cyclic live reading repeats in milliseconds when this profile is loaded.\n" +
+              "• RECOMMENDED VALUES:\n" +
+              "  - '500' or '1000' ms : Ideal for RS-485 serial devices (9600 / 19200 baud).\n" +
+              "  - '100' to '250' ms  : Suitable for high-speed Modbus TCP or 115200 baud serial lines."
+            : "⏱️ VARSAYILAN OKUMA PERİYODU (defaults.pollIntervalMs)\n" +
+              "• NEDİR? Bu profil yüklendiğinde Canlı İzleme ekranında parametrelerin kaç milisaniyede bir döngüsel okunacağıdır.\n" +
+              "• ÖNERİLEN DEĞERLER:\n" +
+              "  - '500' veya '1000' ms : Standart RS-485 seri cihazlar (9600 / 19200 baud) için en sağlıklı değerdir.\n" +
+              "  - '100' - '250' ms     : Modbus TCP veya 115200 baud hızlı hatlar için uygundur.");
+
+        SetTip(InfoBuilderTimeoutMs, isEn
+            ? "⌛ DEFAULT RESPONSE TIMEOUT (defaults.timeoutMs)\n" +
+              "• WHAT IS IT? Maximum time in milliseconds to wait for a reply from the device before reporting a Timeout error.\n" +
+              "• RECOMMENDED VALUES:\n" +
+              "  - '1000' ms : Standard for most RS-485 and TCP devices.\n" +
+              "  - '2000' ms : For slow sensors or heavily loaded multi-drop RS-485 lines."
+            : "⌛ VARSAYILAN ZAMAN AŞIMI / TIMEOUT (defaults.timeoutMs)\n" +
+              "• NEDİR? Cihaza sorgu gönderildikten sonra yanıt gelmezse kaç milisaniye (ms) sonra Timeout hatası verileceğidir.\n" +
+              "• ÖNERİLEN DEĞERLER:\n" +
+              "  - '1000' ms : Çoğu RS-485 ve TCP cihaz için standarttır.\n" +
+              "  - '2000' ms : Yavaş yanıt veren sensörler veya uzun RS-485 hatları için.");
+
+        SetTip(InfoBuilderDesc, isEn
+            ? "🔌 RS-485 PINOUT & COMMUNICATION GUIDE (notes)\n" +
+              "• WHAT IS IT? Reference notes shown to the technician in the '🔌 Device Wiring & RS-485 Guide' panel when this profile is loaded.\n" +
+              "• WHAT TO WRITE? Terminal numbers (A+/B-), default Baud/Parity/Slave ID, and menu parameters needed to enable Modbus.\n" +
+              "• EXAMPLE: 'Terminals: Pin 13=RS485+, Pin 14=RS485-. Default: 9600 8-N-1, Slave ID=1. Set parameter C071=05 in menu.'"
+            : "🔌 RS-485 PİN & HABERLEŞME AÇIKLAMASI (Kılavuz Özeti)\n" +
+              "• NEDİR? Bu profil seçildiğinde '🔌 Bağlantı' ve '📊 Canlı İzleme' sekmelerindeki kılavuz kutusunda teknisyene gösterilecek bağlantı özetidir.\n" +
+              "• NE YAZILMALI? Cihazın RS-485 klemens uçları (A+/B-), fabrika çıkış Baud/Parity/Slave ID değerleri ve cihaz menüsünden Modbus'ın nasıl açıldığı yazılır.\n" +
+              "• ÖRNEK: 'RS-485 Klemens: Pin 1=D+(A), Pin 2=D-(B), Pin 3=GND. Varsayılan: 9600 Baud, 8-N-1, Slave ID=1. Menüden C071=05 ayarlayın.'");
+
+        SetTip(InfoBuilderPdfPaste, isEn
+            ? "🪄 PASTE PDF MANUAL LINE & AUTO-PARSE (METHOD 2)\n" +
+              "• HOW IT WORKS:\n" +
+              "  Copy a register row directly from your device's PDF manual or datasheet, paste it into this box, and click '🪄 Parse Line (Fill Boxes)'.\n" +
+              "• WHAT IT EXTRACTS AUTOMATICALLY:\n" +
+              "  1) Address & Area : Recognizes '40001(0000)' (Holding R/W), '31001(03E8)' (Input RO), '00001' (Coil), '10001' (Discrete), or '0x2000' Hex.\n" +
+              "  2) Parameter Name : Extracts the clean title (e.g. 'CH1 SV Temperature Setting').\n" +
+              "  3) DataType & Scale: Detects temperature/decimals ('℃/℉', '0.1', '0.01', 'Float32') and selects the matching DataType & Scale.\n" +
+              "  4) Unit, Bits & Note: Fills Unit ('°C', 'Hz', 'bar'), Bit Labels ('0:Run, 1:Stop'), and Description automatically.\n" +
+              "• EXAMPLE PDF PASTE:\n" +
+              "  40001(0000) 40001(0000) CH1 SV Temperature Setting Value controlled currently SV Low Limit~SV High Limit ℃/℉ 0"
+            : "🪄 PDF / KILAVUZ SATIRI YAPIŞTIR & OTOMATİK ÇÖZÜMLE (YÖNTEM 2)\n" +
+              "• NASIL KULLANILIR?\n" +
+              "  Cihazın PDF kullanım kılavuzundaki tablodan bir satırı fareyle seçip kopyalayın, bu kutuya yapıştırın ve '🪄 Parse Et (Kutulara Doldur)' butonuna tıklayın.\n" +
+              "• NELERİ OTOMATİK AYIKLAR?\n" +
+              "  1) Adres, Bölge ve Erişim : '40001(0000)' yazısından 4xxxx -> HoldingRegister (ReadWrite) ve 0-Tabanlı Adres=0 olduğunu;\n" +
+              "                              '31001(03E8)' yazısından 3xxxx -> InputRegister (ReadOnly) ve Adres=1000 olduğunu;\n" +
+              "                              '00001' -> Coil, '10001' -> DiscreteInput veya '0x2000' -> Hex adres olduğunu otomatik bulur.\n" +
+              "  2) Parametre Adı          : Adres ve açıklamaları ayıklayıp temiz başlığı ('CH1 SV Temperature Setting') yazar.\n" +
+              "  3) Veri Tipi ve Scale     : '℃/℉', '-199.9~999.9', '0.1', '0.01', 'Float32' ifadelerinden Int16/UInt16/Float32 ve Scale (0.1 / 0.01 / 1) değerini seçer.\n" +
+              "  4) Birim, Bitler ve Not   : Birimi ('°C', 'Hz', 'bar'), varsa '0:Run, 1:Stop' bit etiketlerini ve açıklama notunu ilgili kutulara doldurur.\n" +
+              "• ÖRNEK PDF SATIRI:\n" +
+              "  40001(0000) 40001(0000) CH1 SV Temperature Setting Value controlled currently SV Low Limit~SV High Limit ℃/℉ 0");
+
+        SetTip(InfoBuilderQuickFormat, isEn
+            ? "⚡ QUICK DATA & DECIMAL PRESET (METHOD 1)\n" +
+              "Instead of manually setting DataType, Length, and Scale separately, choose one preset and the app configures all three automatically:\n\n" +
+              "• Integer (±Int16, Scale = 1)           : Whole numbers without decimals (-32768..+32767).\n" +
+              "• 1 Decimal — 0.1 (e.g. 245 -> 24.5 °C) : Temperature controllers (Autonics, Omron) and sensors with 0.1 resolution (Int16, Scale=0.1).\n" +
+              "• 2 Decimals — 0.01 (5000 -> 50.00 Hz)  : VFD Inverter frequency, pressure 0.01 bar (UInt16, Scale=0.01).\n" +
+              "• 3 Decimals — 0.001 (1250 -> 1.250)    : High-precision 3-decimal integer values (Int16, Scale=0.001).\n" +
+              "• Unsigned Integer (UInt16, 0..65535)   : Positive whole numbers, status words, fault codes (UInt16, Scale=1).\n" +
+              "• 32-Bit Float (Float32 / REAL, 2 Regs) : IEEE-754 floating-point across 2 registers (Float32, Len=2, Scale=1).\n" +
+              "• 32-Bit Large Integer (Int32, 2 Regs)  : Counters, kWh energy, encoder positions across 2 registers (Int32, Len=2, Scale=1).\n" +
+              "• Digital Bit — 0/1 (Bool)              : Single ON/OFF bit for Coil or DiscreteInput."
+            : "⚡ HIZLI VERİ VE ONDALIK SEÇİMİ (YÖNTEM 1)\n" +
+              "Veri Tipi, Boyut ve Scale (Ölçek) kutularını tek tek ayarlamak yerine buradan tek seçim yaptığınızda program üçünü birden otomatik ayarlar:\n\n" +
+              "• Tam Sayı (±Int16, Scale = 1)            : Ondalıksız tam sayılar (-32768 .. +32767).\n" +
+              "• 1 Ondalık — 0.1 (Örn: 245 → 24.5 °C)    : Autonics/Omron sıcaklık cihazları ve 0.1 hassasiyetli sensörler (Int16, Boyut=1, Scale=0.1).\n" +
+              "• 2 Ondalık — 0.01 (Örn: 5000 → 50.00 Hz) : İnverter frekansı (50.00 Hz), 0.01 bar basınç sensörleri (UInt16, Boyut=1, Scale=0.01).\n" +
+              "• 3 Ondalık — 0.001 (Örn: 1250 → 1.250)   : 3 ondalık haneli hassas ölçümler (Int16, Boyut=1, Scale=0.001).\n" +
+              "• Pozitif Tam Sayı (UInt16, 0..65535)     : Negatif olmayan tam sayılar, durum kelimesi, arıza kodu (UInt16, Boyut=1, Scale=1).\n" +
+              "• 32-Bit Virgüllü Sayı (Float32, 2 Reg)   : 2 register kaplayan IEEE-754 virgüllü (PLC REAL) ölçümler (Float32, Boyut=2, Scale=1).\n" +
+              "• 32-Bit Büyük Tam Sayı (Int32, 2 Reg)    : 2 register kaplayan büyük sayaçlar, kWh, enkoder pozisyonu (Int32, Boyut=2, Scale=1).\n" +
+              "• Dijital Bit — 0/1 (Bool)                : Coil veya DiscreteInput için tek bitlik Açık/Kapalı (0/1) durumu.");
+
+        SetTip(InfoBuilderRegTitle, isEn
+            ? "➕ 2. ADD / EDIT PARAMETER (REGISTER)\n" +
+              "Define each parameter from your device's Modbus Register Map (temperature, frequency, pressure, command bits, alarms) and click '➕ Add to List' or '✏️ Update Selected'."
+            : "➕ 2. PARAMETRE (REGISTER) EKLE / DÜZENLE\n" +
+              "Cihazın kullanım kılavuzundaki (Modbus Register Tablosu) her bir parametreyi (sıcaklık, frekans, basınç, çalışma komutu, arıza kodu vb.) tanımlayıp sağdaki listeye eklediğiniz veya seçili satırı güncellediğiniz bölümdür.");
+
+        SetTip(InfoBuilderRegName, isEn
+            ? "📝 PARAMETER NAME (Required)\n" +
+              "• WHAT IS IT? The display name of the register shown in Live Monitor, Trend Chart, and Alarms.\n" +
+              "• EXAMPLES:\n" +
+              "  - 'Present Temperature (PV)'\n" +
+              "  - 'Setpoint Temperature (SV)'\n" +
+              "  - 'Output Frequency'\n" +
+              "  - 'Run / Stop Command'\n" +
+              "  - 'Sensor 1 Pressure'"
+            : "📝 PARAMETRE ADI (Zorunlu Alan)\n" +
+              "• NEDİR? Canlı izleme tablosunda, trend grafiğinde ve alarmlarda görünecek parametre başlığıdır.\n" +
+              "• NE YAZILMALI? Parametrenin neyi ölçtüğünü veya kontrol ettiğini açıkça belirten bir ad yazın.\n" +
+              "• ÖRNEKLER:\n" +
+              "  - 'Anlık Sıcaklık (PV)'\n" +
+              "  - 'Set Değeri (SV)'\n" +
+              "  - 'Çıkış Frekansı'\n" +
+              "  - 'Çalıştır / Durdur Komutu'\n" +
+              "  - 'Sensör 1 Basınç'");
+
+        SetTip(InfoBuilderRegId, isEn
+            ? "🔑 SHORT CODE / TECHNICAL ID (id)\n" +
+              "• WHAT IS IT? Unique machine-friendly tag ID inside the JSON profile.\n" +
+              "• WHAT TO WRITE? You can leave this BLANK (the app auto-generates it from Parameter Name, e.g. 'Output Frequency' -> 'output_frequency'), or write a short snake_case code like 'pv_temp', 'out_freq_hz', 'cmd_run'."
+            : "🔑 KISA KOD / TEKNİK ETİKET (ID)\n" +
+              "• NEDİR? JSON profilinde parametreyi tekil olarak tanımlayan teknik etiket kodudur ('id').\n" +
+              "• NE YAZILMALI? BOŞ BIRAKABİLİRSİNİZ (Program Parametre Adı'ndan otomatik üretir; örn. 'Çıkış Frekansı' -> 'cikis_frekansi').\n" +
+              "  Kendiniz yazmak isterseniz boşluksuz küçük harf ve alt çizgi kullanın (Örn: 'pv_temp', 'out_freq', 'cmd_run').");
+
+        SetTip(InfoBuilderRegArea, isEn
+            ? "🗂️ MODBUS AREA (WHICH REGISTER TABLE & FUNCTION CODE TO CHOOSE?)\n" +
+              "• HoldingRegister (FC 03 Read / FC 06-16 Write — Modicon 4xxxx):\n" +
+              "  Most common area! Used for Read/Write setpoints, configuration parameters, control words, and in many devices all measurements.\n\n" +
+              "• InputRegister (FC 04 Read-Only — Modicon 3xxxx):\n" +
+              "  Used for 16/32-bit Read-Only live sensor measurements (e.g. Autonics TK4S present temperature PV at InputRegister 1000).\n\n" +
+              "• Coil (FC 01 Read / FC 05-15 Write — Modicon 0xxxx):\n" +
+              "  1-bit (0/1, ON/OFF) digital output relays or command bits (e.g. Motor Start/Stop coil, Alarm Reset coil).\n\n" +
+              "• DiscreteInput (FC 02 Read-Only — Modicon 1xxxx):\n" +
+              "  1-bit (0/1) Read-Only digital input contacts (e.g. Emergency Stop status, Limit Switch status)."
+            : "🗂️ MODBUS BÖLGESİ (HANGİSİ NE İÇİN SEÇİLİR?)\n" +
+              "• HoldingRegister (FC 03 Oku / FC 06-16 Yaz — Modicon 4xxxx):\n" +
+              "  EN YAYGIN BÖLGEDİR! Hem okunup hem yazılabilen ayar parametreleri (Set değeri, frekans referansı, komut kelimesi) ve çoğu cihazda tüm ölçüm değerleri burada bulunur.\n\n" +
+              "• InputRegister (FC 04 Sadece Oku — Modicon 3xxxx):\n" +
+              "  Sadece okunabilen (Read-Only) 16/32-bitlik canlı sensör ölçümleri ve analog girişler için seçilir (Örn: Autonics TK4S'de anlık sıcaklık PV değeri InputRegister adres 1000'dedir).\n\n" +
+              "• Coil (FC 01 Oku / FC 05-15 Yaz — Modicon 0xxxx):\n" +
+              "  1-Bitlik (0 veya 1 / ON-OFF) dijital çıkış röleleri veya tek bitlik çalıştır/durdur komutları için seçilir.\n\n" +
+              "• DiscreteInput (FC 02 Sadece Oku — Modicon 1xxxx):\n" +
+              "  1-Bitlik (0 veya 1) sadece okunabilen dijital giriş / sensör kontak durumları için seçilir.");
+
+        SetTip(InfoBuilderRegAddr, isEn
+            ? "📍 MODBUS ADDRESS (DECIMAL / 0xHEX)\n" +
+              "On the Modbus wire, protocol addresses are ALWAYS 0-based (0..65535). Enter according to your device manual:\n\n" +
+              "1) Manual gives HEX address (e.g. '0x2000', '0x03E8', '0064H'):\n" +
+              "   -> Leave '1-Based (40001)' UNCHECKED and type '0x2000' or '0x03E8' directly (0x03E8 automatically becomes 1000).\n\n" +
+              "2) Manual gives 0-Based Decimal address (e.g. '0', '100', '1000'):\n" +
+              "   -> Leave '1-Based (40001)' UNCHECKED and type '0', '100', or '1000'.\n\n" +
+              "3) Manual gives 1-Based / Modicon address (e.g. '40001', '40101', '30001', '31001'):\n" +
+              "   -> Check '1-Based (40001)' on the right and type '40001' or '40101'."
+            : "📍 MODBUS ADRESİ (ONLUK DEC / 0xHEX)\n" +
+              "Modbus kablosu üzerinde protokol adresleri HER ZAMAN 0-tabanlıdır (0..65535). Cihaz kılavuzunuza göre şu şekilde girin:\n\n" +
+              "1) Kılavuzda HEXADECIMAL adres yazıyorsa (Örn: '0x2000', '0x03E8', '0064H'):\n" +
+              "   -> Yanındaki '1-Tabanlı (40001)' kutusunu İŞARETLEMEYİN ve doğrudan '0x2000' veya '0x03E8' yazın (Program 0x03E8'i otomatik 1000'e çevirir).\n\n" +
+              "2) Kılavuzda 0-Tabanlı Onluk (Decimal 0, 1, 2... veya 1000) yazıyorsa:\n" +
+              "   -> '1-Tabanlı (40001)' kutusunu İŞARETLEMEYİN ve doğrudan sayıyı yazın (Örn: 0, 100, 1000).\n\n" +
+              "3) Kılavuzda 40001, 40101, 30001, 31001 gibi 1-Tabanlı (Modicon) adres yazıyorsa:\n" +
+              "   -> Yanındaki '1-Tabanlı (40001)' kutusunu İŞARETLEYİP kılavuzdaki sayıyı olduğu gibi yazın.");
+
+        SetTip(InfoBuilderOneBased, isEn
+            ? "1️⃣ 1-BASED / MODICON ADDRESSING CHECKBOX (40001 / 30001 / 10001 / 00001)\n" +
+              "• WHEN TO CHECK THIS?\n" +
+              "  Check this box ONLY if your device manual lists addresses starting from 1 or with Modicon prefixes (e.g. 40001, 40101, 30001, 31001, 10001, 00001).\n" +
+              "  When checked, the app automatically subtracts the prefix and -1 offset to save the true 0-based wire address:\n" +
+              "  - '40001' -> saved as 0-based address '0'\n" +
+              "  - '40101' -> saved as 0-based address '100'\n" +
+              "  - '31001' -> saved as 0-based address '1000'\n" +
+              "• WHEN TO LEAVE UNCHECKED?\n" +
+              "  Leave UNCHECKED when entering 0-based addresses (0, 1, 2...) or Hexadecimal addresses (0x2000, 0x03E8)."
+            : "1️⃣ 1-TABANLI / MODICON ADRESLEME SEÇENEĞİ (40001 / 30001 / 10001 / 00001)\n" +
+              "• NE ZAMAN İŞARETLENİR?\n" +
+              "  Cihaz kılavuzunda adresler 0'dan değil de 1'den başlıyorsa veya 40001, 40101, 30001, 31001, 10001 gibi Modicon tablo numarasıyla verilmişse İŞARETLEYİN.\n" +
+              "  İşaretlendiğinde program tablo önekini ve -1 farkını otomatik çıkarıp gerçek 0-tabanlı protokol adresine dönüştürür:\n" +
+              "  - '40001' yazarsanız -> 0-tabanlı '0' olarak kaydeder\n" +
+              "  - '40101' yazarsanız -> 0-tabanlı '100' olarak kaydeder\n" +
+              "  - '31001' yazarsanız -> 0-tabanlı '1000' olarak kaydeder\n" +
+              "• NE ZAMAN İŞARETLENMEZ?\n" +
+              "  Kılavuzdaki adres zaten 0-tabanlıysa (0, 1, 2...) veya Hexadecimal (0x2000, 0x03E8) verilmişse İŞARETLEMEYİN.");
+
+        SetTip(InfoBuilderRegType, isEn
+            ? "🔢 DATA TYPE (WHICH ONE TO CHOOSE?)\n" +
+              "Each Modbus register is 16 bits (2 bytes). Select the data type matching your manual:\n\n" +
+              "• UInt16 (1 Reg, 0 .. 65535)        : Unsigned 16-bit integer. For non-negative values (frequency 0..40000, status word, fault code).\n" +
+              "• Int16  (1 Reg, -32768 .. +32767)  : Signed 16-bit integer. Use when value can be negative (e.g. temperature -40.0..+150.0 °C).\n" +
+              "• UInt32 (2 Regs, 0 .. 4.29 Billion): Unsigned 32-bit integer across 2 consecutive registers (energy counter kWh, runtime hours).\n" +
+              "• Int32  (2 Regs, ±2.14 Billion)    : Signed 32-bit integer across 2 registers (servo encoder position).\n" +
+              "• Float32 (2 Regs, IEEE-754 Float)  : 32-bit floating-point decimal number across 2 registers (PLC REAL, power analyzer V/A/kW).\n" +
+              "• UInt64 / Int64 / Float64 (4 Regs) : 64-bit numbers spanning 4 consecutive registers.\n" +
+              "• Bool   (1 Bit)                    : Single bit (0/1, True/False) for Coil or DiscreteInput.\n" +
+              "• AsciiString (1..16+ Regs)         : Text characters (2 ASCII chars per register)."
+            : "🔢 VERİ TİPİ (HANGİSİ NE İÇİN SEÇİLİR?)\n" +
+              "Her bir Modbus register'ı 16 bittir (2 Bayt = 1 Word). Kılavuza göre uygun veri tipini seçin:\n\n" +
+              "• UInt16 (1 Reg, 0 .. 65535)         : 16-Bit İşaretsiz Tam Sayı. Negatif olamayan değerler (Frekans, durum kelimesi, arıza kodu).\n" +
+              "• Int16  (1 Reg, -32768 .. +32767)   : 16-Bit İşaretli Tam Sayı. Negatif değer alabilen ölçümler (Örn: -40.0 .. +150.0 °C sıcaklık).\n" +
+              "• UInt32 (2 Reg, 0 .. 4.29 Milyar)   : 2 ardışık register kaplayan 32-Bit pozitif tam sayı (Örn: kWh enerji sayacı, çalışma saati).\n" +
+              "• Int32  (2 Reg, ±2.14 Milyar)       : 2 ardışık register kaplayan 32-Bit işaretli tam sayı (Örn: Servo enkoder pozisyonu).\n" +
+              "• Float32 (2 Reg, IEEE-754 Ondalıklı): 2 ardışık register kaplayan 32-Bit virgüllü sayı (PLC 'REAL' tipi, enerji analizörü V/A/kW).\n" +
+              "• UInt64 / Int64 / Float64 (4 Reg)   : 4 ardışık register kaplayan 64-Bit çok büyük sayaç veya çift hassasiyetli (LREAL) sayılar.\n" +
+              "• Bool   (1 Bit)                     : Coil veya DiscreteInput bölgelerindeki 1-bitlik (0/1, Açık/Kapalı) durumlar.\n" +
+              "• AsciiString (1..16+ Reg)           : Metin alanı (Her 1 register 2 ASCII harf taşır).");
+
+        SetTip(InfoBuilderRegLen, isEn
+            ? "📏 REGISTER LENGTH / WORD COUNT (length)\n" +
+              "• WHAT IS IT? How many consecutive 16-bit Modbus registers this parameter occupies.\n" +
+              "• AUTOMATIC VALUES:\n" +
+              "  - '1' : For UInt16, Int16, Bool (16-bit / 1-bit)\n" +
+              "  - '2' : For UInt32, Int32, Float32 (32-bit = 2 registers)\n" +
+              "  - '4' : For UInt64, Int64, Float64 (64-bit = 4 registers)\n" +
+              "  - For 'AsciiString', enter half the character count (e.g. enter '4' for an 8-character string, '8' for 16 characters)."
+            : "📏 BOYUT / REGISTER UZUNLUĞU (length)\n" +
+              "• NEDİR? Bu parametrenin cihaz belleğinde kaç adet ardışık 16-bitlik Modbus register'ı kapladığıdır.\n" +
+              "• HANGİ DEĞER GİRİLİR? (Veri Tipi seçildiğinde otomatik ayarlanır):\n" +
+              "  - '1' : UInt16, Int16 ve Bool için (Tek 16-bit register)\n" +
+              "  - '2' : UInt32, Int32 ve Float32 için (32-Bit = 2 ardışık register)\n" +
+              "  - '4' : UInt64, Int64 ve Float64 için (64-Bit = 4 ardışık register)\n" +
+              "  - 'AsciiString' (Metin) seçtiyseniz: Her 1 register 2 harf taşıdığı için harf sayısının yarısını yazın (Örn: 8 harflik seri no için '4' yazın).");
+
+        SetTip(InfoBuilderRegEndian, isEn
+            ? "🔄 ENDIAN / BYTE & WORD ORDER (byteOrder) — WHAT IS IT?\n" +
+              "Determines how bytes [A B C D] are ordered across registers (especially critical for 2-register 32-bit Float32 / Int32 / UInt32 values):\n\n" +
+              "• ABCD (Big-Endian / Standard) :\n" +
+              "  First register = High Word (AB), Second register = Low Word (CD).\n" +
+              "  Choose for: Omron, Siemens, Autonics, STAUFF, Delta, ABB (~80% of devices).\n\n" +
+              "• CDAB (Word-Swapped) :\n" +
+              "  First register = Low Word (CD), Second register = High Word (AB).\n" +
+              "  Choose for: Carel uChiller, Schneider Electric, Modicon PLCs.\n\n" +
+              "• BADC (Byte-Swapped) :\n" +
+              "  High and Low bytes swapped inside each 16-bit word (BA DC).\n\n" +
+              "• DCBA (Little-Endian) :\n" +
+              "  Both words and bytes completely reversed (DC BA).\n\n" +
+              "💡 TIP: For 1-register (16-bit UInt16/Int16) parameters, leave as ABCD. If unsure on a 32-bit register, read the address in Live Monitor's '🔬 Multi-Type Live Inspector' to see all 4 Endian orders at once!"
+            : "🔄 ENDIAN (BAYT VE KELİME SIRALAMASI) NEDİR? HANGİSİ SEÇİLMELİ?\n" +
+              "Özellikle 2 register kaplayan 32-bit (Float32, Int32, UInt32) ve 64-bit verilerde cihazın [A B C D] baytlarını hangi sırayla gönderdiğini belirler:\n\n" +
+              "• ABCD (Big-Endian / Standart Modbus) :\n" +
+              "  İlk adresteki register Üst Kelime (AB), bir sonraki register Alt Kelimedir (CD).\n" +
+              "  HANGİ CİHAZLARDA SEÇİLİR? Omron, Siemens, Autonics, STAUFF, Delta, ABB (cihazların %80'i).\n\n" +
+              "• CDAB (Word-Swapped / Kelime Ters) :\n" +
+              "  İlk adresteki register Alt Kelime (CD), ikinci register Üst Kelimedir (AB).\n" +
+              "  HANGİ CİHAZLARDA SEÇİLİR? Carel uChiller, Schneider Electric, Modicon PLC'lerde 32-bit Float32/Int32 değerler için seçilir.\n\n" +
+              "• BADC (Byte-Swapped / Bayt Ters) :\n" +
+              "  Her 16-bit register'ın kendi içindeki üst ve alt baytı yer değiştirmiştir (BA DC).\n\n" +
+              "• DCBA (Little-Endian / Tam Ters) :\n" +
+              "  Hem kelime hem bayt sırası tamamen terstir (DC BA).\n\n" +
+              "💡 İPUCU: Tek register'lık (16-bit UInt16/Int16) parametrelerde 'ABCD' bırakılır. 32-bit bir değerin Endian sırasından emin değilseniz Canlı İzleme sağ panelindeki '🔬 Çoklu Veri Tipi Çözümleyici' ile 4 Endian formatını aynı anda görebilirsiniz.");
+
+        SetTip(InfoBuilderRegAccess, isEn
+            ? "🔒 ACCESS MODE (access) — WHAT IS IT & WHICH ONE TO CHOOSE?\n" +
+              "Controls whether the user is allowed to write values to this register in the Live Monitor table:\n\n" +
+              "• ReadOnly (RO — Read Only) :\n" +
+              "  Choose for live sensor measurements and status values that cannot be changed externally (e.g. Present Temperature PV, Motor Current, Pressure, Fault Code).\n" +
+              "  -> Hides the 'Write Value' box in Live Monitor to prevent accidental writes. (InputRegister and DiscreteInput are always ReadOnly).\n\n" +
+              "• ReadWrite (R/W — Read & Write) :\n" +
+              "  Choose for setpoints, configuration parameters, and commands that can be both read and modified (e.g. Setpoint SV, Frequency Reference, PID parameters, Run/Stop Command).\n" +
+              "  -> Enables the 'Write Value [✓]' input box and button in Live Monitor.\n\n" +
+              "• WriteOnly (WO — Write Only) :\n" +
+              "  Choose for special command/reset registers that only accept write commands and cannot be polled."
+            : "🔒 ERİŞİM TÜRÜ (Access) NEDİR? HANGİSİ SEÇİLMELİ?\n" +
+              "Bu parametreye Canlı İzleme ekranından değer yazılıp yazılamayacağını belirler:\n\n" +
+              "• ReadOnly (Sadece Okunur — RO) :\n" +
+              "  Anlık sıcaklık (PV), motor akımı, basınç, çalışma saati, arıza kodu gibi dışarıdan değiştirilemeyen sensör ve durum değerleri için seçilir.\n" +
+              "  -> Canlı İzleme tablosunda bu satırın 'Değer Yaz' kutusunu gizler, yanlışlıkla yazma yapılmasını önler. (InputRegister ve DiscreteInput her zaman ReadOnly'dir).\n\n" +
+              "• ReadWrite (Okunur ve Yazılır — R/W) :\n" +
+              "  Set değeri (SV), çalışma frekans referansı, PID parametreleri, Çalıştır/Durdur komutu gibi hem okunup hem değiştirilebilen HoldingRegister veya Coil parametreleri için seçilir.\n" +
+              "  -> Canlı İzleme tablosunda bu parametrenin yanında 'Değer Yaz [✓]' kutusunu ve gönder butonunu aktif eder.\n\n" +
+              "• WriteOnly (Sadece Yazılır — WO) :\n" +
+              "  Okuma yapılamayan, yalnızca tek yönlü komut veya reset göndermek için kullanılan özel register'lar için seçilir.");
+
+        SetTip(InfoBuilderRegScale, isEn
+            ? "📐 SCALE (MULTIPLIER FACTOR) — WHAT IS IT & WHAT TO WRITE?\n" +
+              "Modbus integer registers (UInt16, Int16, Int32) cannot transmit decimal points directly, so devices multiply decimal numbers by 10, 100, or 1000.\n" +
+              "The app converts the raw register value to real engineering value using:\n" +
+              "   Real Value = (Raw Value × Scale) + Offset\n" +
+              "   (And when writing: Raw Value Sent to Device = (Entered Value - Offset) / Scale)\n\n" +
+              "• Write '1'     : No scaling needed (e.g. raw 25 means 25, or data type is already Float32).\n" +
+              "• Write '0.1'   : Manual says '0.1 °C', 'x10', or '1 decimal place' (e.g. device sends raw 245 -> 245 × 0.1 = 24.5 °C; when you write 24.5, app sends 245).\n" +
+              "• Write '0.01'  : Manual says '0.01 Hz', '0.01 bar', 'x100', or '2 decimal places' (e.g. inverter sends raw 5000 -> 5000 × 0.01 = 50.00 Hz).\n" +
+              "• Write '0.001' : Manual says '0.001' or '3 decimal places' (e.g. raw 1250 -> 1.250).\n" +
+              "• Write '10'    : Manual says '1 unit = 10 RPM' (e.g. raw 150 -> 1500 RPM)."
+            : "📐 SCALE (ÖLÇEK ÇARPANI) NEDİR? NEDEN VE NE YAZILMALI?\n" +
+              "Modbus tam sayı register'larında (UInt16, Int16, Int32) virgül/ondalık nokta doğrudan gönderilemediği için cihazlar virgüllü sayıları 10, 100 veya 1000 ile çarparak tam sayı olarak gönderir.\n" +
+              "Program okunan ham değeri şu formülle gerçek değere çevirir:\n" +
+              "   Gerçek Değer = (Okunan Ham Değer × Scale) + Ofset\n" +
+              "   (Siz değer yazarken de tersini yapar: Cihaza Gönderilen Ham Değer = (Yazdığınız Değer - Ofset) / Scale)\n\n" +
+              "• '1' yazın     : Bölme/çarpma yoksa veya veri tipi zaten Float32 ise '1' yazılır (Örn: Ham 25 -> Gerçek 25).\n" +
+              "• '0.1' yazın   : Kılavuzda '0.1 °C', '0.1 bar', 'x10' veya '1 ondalık hane' diyorsa '0.1' yazılır.\n" +
+              "                  (Örn: Cihazdan ham 245 gelir -> 245 × 0.1 = 24.5 °C görünür; siz 24.5 yazdığınızda cihaza 245 gönderilir).\n" +
+              "• '0.01' yazın  : Kılavuzda '0.01 Hz', '0.01 bar', 'x100' veya '2 ondalık hane' diyorsa '0.01' yazılır.\n" +
+              "                  (Örn: İnverterden ham 5000 gelir -> 5000 × 0.01 = 50.00 Hz görünür).\n" +
+              "• '0.001' yazın : Kılavuzda '0.001' veya '3 ondalık hane' diyorsa '0.001' yazılır (Örn: Ham 1250 -> 1.250).\n" +
+              "• '10' yazın    : Cihaz değeri 10'a bölerek gönderiyorsa (Örn: 1 birim = 10 RPM ise) '10' yazılır.");
+
+        SetTip(InfoBuilderRegOffset, isEn
+            ? "➕ OFFSET (ZERO SHIFT) — WHAT IS IT & WHAT TO WRITE?\n" +
+              "• WHAT IS IT? Constant value added AFTER multiplying by Scale: Real Value = (Raw × Scale) + Offset.\n" +
+              "• WHAT TO WRITE?\n" +
+              "  - Write '0'   : 99% of industrial devices have no offset; keep this as '0'.\n" +
+              "  - Write '-40' : Use only for shifted-zero sensors where raw 0 represents a non-zero starting point (e.g. if raw 0..1000 represents -40.0..+60.0 °C, set Scale = 0.1 and Offset = -40)."
+            : "➕ OFSET (SIFIR KAYDIRMA DEĞERİ) NEDİR? NE YAZILMALI?\n" +
+              "• NEDİR? Ham değer Scale ile çarpıldıktan sonra eklenen sabit kaydırma sayısıdır:\n" +
+              "  Gerçek Değer = (Ham Değer × Scale) + Ofset\n" +
+              "• NE YAZILMALI?\n" +
+              "  - '0' yazın   : Endüstriyel cihazların %99'unda ofset yoktur; bu kutuyu '0' olarak bırakın.\n" +
+              "  - '-40' vb.   : Yalnızca ham '0' değerinin sıfırdan farklı bir başlangıç noktasına karşılık geldiği özel sensörlerde kullanılır\n" +
+              "                  (Örn: 0..1000 arası ham değer -40.0..+60.0 °C aralığını temsil ediyorsa Scale = 0.1, Ofset = -40 yazılır).");
+
+        SetTip(InfoBuilderRegUnit, isEn
+            ? "🌡️ UNIT (ENGINEERING UNIT) — WHAT IS IT & WHAT TO WRITE?\n" +
+              "• WHAT IS IT? Measurement unit label displayed next to the value in Live Monitor, Trend Chart, and Logs.\n" +
+              "• EXAMPLES:\n" +
+              "  - Temperature : '°C', '°F', 'K'\n" +
+              "  - Pressure    : 'bar', 'mbar', 'PSI', 'MPa', 'kPa'\n" +
+              "  - Electrical  : 'Hz', 'V', 'mV', 'A', 'mA', 'kW', 'W', 'kWh', 'cosφ'\n" +
+              "  - Mechanical  : 'RPM', '%', 'kg', 'g', 'mm', 'L/min', 'm³/h', 's', 'ms'\n" +
+              "  (Leave blank for status words, bitmasks, or command registers)."
+            : "🌡️ BİRİM (MÜHENDİSLİK ÖLÇÜ BİRİMİ) NEDİR? NE YAZILMALI?\n" +
+              "• NEDİR? Canlı İzleme tablosunda, Trend Grafiğinde ve kayıtlarda okunan sayının yanında gösterilecek ölçü birimi etiketidir.\n" +
+              "• ÖRNEKLER:\n" +
+              "  - Sıcaklık  : '°C', '°F', 'K'\n" +
+              "  - Basınç    : 'bar', 'mbar', 'PSI', 'MPa', 'kPa'\n" +
+              "  - Elektrik  : 'Hz', 'V', 'mV', 'A', 'mA', 'kW', 'W', 'kWh'\n" +
+              "  - Mekanik   : 'RPM', '%', 'kg', 'g', 'mm', 'L/dk', 'm³/h', 'sn', 'ms'\n" +
+              "  (Durum kelimesi, arıza kodu veya çalıştır/durdur komutlarında BOŞ bırakabilirsiniz).");
+
+        SetTip(InfoBuilderRegAlarmLow, isEn
+            ? "🔉 LOW ALARM LIMIT (alarmLow — Optional)\n" +
+              "• WHAT IS IT? Minimum safe threshold in real (scaled) engineering units.\n" +
+              "  If the live reading drops below this value, the row highlights and logs a Low Alarm in '🔔 Alarms & System Log'.\n" +
+              "• WHAT TO WRITE? E.g. '2.0' for chiller water freeze protection (2.0 °C), or '1.5' bar for low pressure. Leave BLANK if no low alarm is needed."
+            : "🔉 ALT ALARM LİMİTİ (alarmLow — İsteğe Bağlı)\n" +
+              "• NEDİR? Ölçeklenmiş gerçek mühendislik biriminde (örn. °C, bar, V) izin verilen en düşük güvenlik sınırıdır.\n" +
+              "  Canlı izlemede okunan değer bu sınırın ALTINA düşerse satır otomatik renklendirilir ve '🔔 Alarmlar ve Günlük' sekmesine Alt Alarm kaydı düşer.\n" +
+              "• NE YAZILMALI? Örn: Soğutma suyu donma uyarısı için '2.0' (°C) veya düşük basınç için '1.5' (bar). Alarm istemiyorsanız BOŞ bırakın.");
+
+        SetTip(InfoBuilderRegAlarmHigh, isEn
+            ? "🔊 HIGH ALARM LIMIT (alarmHigh — Optional)\n" +
+              "• WHAT IS IT? Maximum safe threshold in real (scaled) engineering units.\n" +
+              "  If the live reading exceeds this value, the row highlights in red and logs a High Alarm in '🔔 Alarms & System Log'.\n" +
+              "• WHAT TO WRITE? E.g. '85.0' for over-temperature warning (85.0 °C), or '250.0' bar for over-pressure. Leave BLANK if no high alarm is needed."
+            : "🔊 ÜST ALARM LİMİTİ (alarmHigh — İsteğe Bağlı)\n" +
+              "• NEDİR? Ölçeklenmiş gerçek mühendislik biriminde (örn. °C, bar, A) izin verilen en yüksek güvenlik sınırıdır.\n" +
+              "  Canlı izlemede okunan değer bu sınırın ÜZERİNE çıkarsa satır kırmızı yanar ve '🔔 Alarmlar ve Günlük' sekmesine Üst Alarm kaydı düşer.\n" +
+              "• NE YAZILMALI? Örn: Aşırı ısınma uyarısı için '85.0' (°C) veya yüksek basınç için '250.0' (bar). Alarm istemiyorsanız BOŞ bırakın.");
+
+        SetTip(InfoBuilderRegBits, isEn
+            ? "🎛️ BIT LABELS (STATUS WORD / CONTROL WORD / FAULT BITMAP)\n" +
+              "• WHAT IS IT? Defines the meaning of individual bits (Bit 0 .. Bit 15) inside a 16-bit Status Word, Control Word, or Alarm Bitmap register.\n" +
+              "  During live monitoring, active bits (Bit=1) are decoded by name in the 'Bit / Status' column.\n" +
+              "• HOW TO WRITE? Enter 'BitIndex:Label' pairs separated by commas (leave blank for normal numeric registers).\n" +
+              "• EXAMPLE:\n" +
+              "  0:Run, 1:Forward, 2:Reverse, 3:Fault, 4:Warning, 7:RemoteReady"
+            : "🎛️ BİT ETİKETLERİ (DURUM KELİMESİ / KONTROL KELİMESİ / ARIZA BİTLERİ)\n" +
+              "• NEDİR? 16-bitlik bir Durum Kelimesi (Status Word), Kontrol Kelimesi (Control Word) veya Arıza Bit Maskesi register'ındaki her bir bitin (Bit 0 .. Bit 15) ne anlama geldiğini tanımlar.\n" +
+              "  Canlı izlemede hangi bit '1' (ON) olursa tabloda o bitin etiketi otomatik olarak gösterilir.\n" +
+              "• NASIL YAZILMALI? 'BitNo:Açıklama' şeklinde virgülle ayırarak yazın (Normal sıcaklık/frekans gibi sayısal ölçümlerde BOŞ bırakılır).\n" +
+              "• ÖRNEK:\n" +
+              "  0:Çalışıyor (Run), 1:İleri Yön, 2:Geri Yön, 3:Arıza (Fault), 4:Uyarı (Alarm), 7:Uzaktan Hazır");
+
+        SetTip(InfoBuilderRegDesc, isEn
+            ? "💬 PARAMETER DESCRIPTION / MANUAL NOTES\n" +
+              "• WHAT IS IT? Helpful note shown when hovering over the row in Live Monitor and inside the '📌 Selected Parameter Details' card.\n" +
+              "• WHAT TO WRITE? Allowed range, command value meanings, or manual reference page.\n" +
+              "• EXAMPLES:\n" +
+              "  - '0 = Stop, 1 = Forward Run, 2 = Reverse Run, 4 = Fault Reset'\n" +
+              "  - 'Frequency setpoint (0.00 to 400.00 Hz)'"
+            : "💬 PARAMETRE AÇIKLAMASI / KILAVUZ NOTU\n" +
+              "• NEDİR? Canlı izleme tablosunda satırın üzerine gelindiğinde ve sağdaki '📌 Seçili Parametre Detayı' kartında gösterilecek yardımcı açıklamadır.\n" +
+              "• NE YAZILMALI? Yazılabilecek değer aralığı, komut sayılarının ne anlama geldiği veya kılavuz notu yazılır.\n" +
+              "• ÖRNEKLER:\n" +
+              "  - '0 = Durdur (Stop), 1 = İleri Çalıştır (Fwd), 2 = Geri Çalıştır (Rev), 4 = Hata Reset'\n" +
+              "  - 'Çalışma frekans set değeri (0.00 - 400.00 Hz arası)'");
+
+        SetTip(InfoBuilderRegActions, isEn
+            ? "➕ ADD / ✏️ UPDATE / 🗑 DELETE PARAMETER BUTTONS\n" +
+              "• '➕ Add to List'     : Appends the parameter entered in the form above as a new row to the table on the right and auto-advances the address.\n" +
+              "• '✏️ Update Selected' : When you click any row in the table on the right, its values load into this form; edit them and click Update.\n" +
+              "• '🗑 Delete Selected' : Removes the currently selected row from the table."
+            : "➕ LİSTEYE EKLE / ✏️ SEÇİLİYİ GÜNCELLE / 🗑 SEÇİLİYİ SİL BUTONLARI\n" +
+              "• '➕ Listeye Ekle'     : Yukarıdaki formda doldurduğunuz parametreyi sağdaki tabloya yeni satır olarak ekler ve adresi bir sonraki boş register'a otomatik ilerletir.\n" +
+              "• '✏️ Seçiliyi Güncelle': Sağdaki tablodan herhangi bir satıra tıkladığınızda bilgileri sol forma yüklenir; değişiklik yapıp bu butona basarak satırı güncelleyebilirsiniz.\n" +
+              "• '🗑 Seçiliyi Sil'     : Sağdaki tabloda seçili olan parametre satırını listeden siler.");
+
+        SetTip(InfoBuilderRightToolbar, isEn
+            ? "💾 PROFILE TABLE & SAVE / EXPORT TOOLBAR\n" +
+              "• '📄 New Blank Profile'                : Resets the form and table to start a brand-new profile from scratch.\n" +
+              "• '📥 Load Active Profile to Edit'      : Loads the currently selected profile from the library into this editor so you can inspect, add, or edit registers.\n" +
+              "• '⬆️ Up / ⬇️ Down'                     : Reorders the selected parameter row in the table.\n" +
+              "• '✅ Save to Library & Load'           : Saves the profile as 'profiles/<profileId>.json' in the exact standard JSON schema, refreshes the dropdown list, and loads it into Live Monitor.\n" +
+              "• '💾 Save As (.json)'                  : Exports the profile to any folder as .json, .yaml, or .csv."
+            : "💾 PROFİL TABLOSU VE KAYIT / DIŞA AKTARMA ARAÇ ÇUBUĞU\n" +
+              "• '📄 Yeni Boş Profil'                          : Formu ve tabloyu sıfırlayarak yeni bir boş cihaz profili başlatır.\n" +
+              "• '📥 Aktif Profili Düzenlemeye Al'             : Kütüphanede seçili olan mevcut bir cihaz profilini tüm register'larıyla birlikte bu tabloya yükler; mevcut profili düzenlemek için kullanılır.\n" +
+              "• '⬆️ Yukarı / ⬇️ Aşağı'                        : Seçili parametrenin tablodaki sırasını değiştirir.\n" +
+              "• '✅ Kütüphaneye Kaydet & Canlı İzlemeye Yükle': Profili standart JSON formatında 'profiles/<Profil_ID>.json' olarak kaydeder, profil listesini yeniler ve anında Canlı İzleme ekranına uygular.\n" +
+              "• '💾 Farklı Kaydet (.json)'                    : Profili istediğiniz klasöre .json, .yaml veya .csv olarak dışa aktarır.");
+    }
+
+    private static void SetTip(FrameworkElement? element, string tooltip)
+    {
+        if (element is null) return;
+        element.ToolTip = tooltip;
+        ToolTipService.SetInitialShowDelay(element, 120);
+        ToolTipService.SetShowDuration(element, 60000);
     }
 
     private void BtnHeaderHelp_Click(object sender, RoutedEventArgs e)

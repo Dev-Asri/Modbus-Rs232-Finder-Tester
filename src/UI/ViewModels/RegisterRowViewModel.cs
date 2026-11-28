@@ -36,6 +36,12 @@ public sealed partial class RegisterRowViewModel : ObservableObject
     public ushort ZeroBasedAddress => Definition.Address;
     public string HexAddress => $"0x{Definition.Address:X4}";
     public int DisplayAddress => AddressConverter.ToDisplayAddress(Definition.Address, IsOneBased ? 1 : 0, Definition.Area);
+    public string FunctionCodeSummary => RegisterDefinition.FormatFunctionCodeSummary(Definition.Area, Definition.FunctionCode, Definition.WriteFunctionCode, Definition.Access, Definition.Length);
+    public string HmiMonitouchAddress => RegisterDefinition.FormatHmiMonitouchAddress(Definition.Area, Definition.Address);
+    public string HmiSixDigitAddress => RegisterDefinition.FormatHmiSixDigitAddress(Definition.Area, Definition.Address);
+    public string ModiconAddress => RegisterDefinition.FormatModiconAddress(Definition.Area, Definition.Address);
+    public string PlcAddressSummary => RegisterDefinition.FormatPlcAddressSummary(Definition.Area, Definition.Address, Definition.FunctionCode, Definition.WriteFunctionCode, Definition.Access, Definition.Length);
+    public string HmiFullSummary => $"{HmiMonitouchAddress} ({HmiSixDigitAddress} / {ModiconAddress})";
     public ModbusDataType DataType => Definition.DataType;
     public ByteOrder ByteOrder => Definition.ByteOrder;
     public string Unit => Definition.Unit;

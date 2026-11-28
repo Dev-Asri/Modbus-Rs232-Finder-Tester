@@ -1,11 +1,12 @@
-{
+﻿{
   "schemaVersion": "1.0",
   "profileId": "ornek-enerji-analizoru-v1",
   "deviceInfo": {
-    "name": "Örnek Enerji Analizörü PM-100",
+    "name": "\u00D6rnek Enerji Analiz\u00F6r\u00FC PM-100",
     "vendorName": "SampleCorp",
     "productCode": "PM-100",
     "revision": "1.0",
+    "description": "",
     "autoMatchFc43": true
   },
   "defaults": {
@@ -15,23 +16,29 @@
     "timeoutMs": 1000,
     "retryCount": 2
   },
+  "notes": "",
   "registers": [
     {
       "id": "temp_motor",
-      "name": "Motor Sıcaklığı",
+      "name": "Motor S\u0131cakl\u0131\u011F\u0131",
       "area": "HoldingRegister",
       "functionCode": 3,
       "address": 0,
       "length": 2,
       "dataType": "Float32",
       "byteOrder": "ABCD",
-      "scale": 1.0,
-      "offset": 0.0,
-      "unit": "°C",
+      "scale": 1,
+      "offset": 0,
+      "unit": "\u00B0C",
       "access": "ReadOnly",
-      "alarmLow": 0.0,
-      "alarmHigh": 85.0,
-      "description": "Gövde PT100 sıcaklık sensörü"
+      "alarmLow": 0,
+      "alarmHigh": 85,
+      "description": "G\u00F6vde PT100 s\u0131cakl\u0131k sens\u00F6r\u00FC",
+      "hexAddress": "0x0000",
+      "modiconAddress": "40001",
+      "hmiMonitouchAddress": "4-00001",
+      "functionCodeSummary": "x03 (RO)",
+      "plcAddressSummary": "Offset: 0 (0x0000) | Oku: FC03 (x03) | Yaz: Yok (RO)"
     },
     {
       "id": "voltage_l1",
@@ -43,12 +50,17 @@
       "dataType": "UInt16",
       "byteOrder": "ABCD",
       "scale": 0.1,
-      "offset": 0.0,
+      "offset": 0,
       "unit": "V",
       "access": "ReadOnly",
-      "alarmLow": 200.0,
-      "alarmHigh": 250.0,
-      "description": "Ham değer 2314 -> 231.4 V"
+      "alarmLow": 200,
+      "alarmHigh": 250,
+      "description": "Ham de\u011Fer 2314 -\u003E 231.4 V",
+      "hexAddress": "0x000A",
+      "modiconAddress": "30011",
+      "hmiMonitouchAddress": "3-00011",
+      "functionCodeSummary": "x04 (RO)",
+      "plcAddressSummary": "Offset: 10 (0x000A) | Oku: FC04 (x04) | Yaz: Yok (RO)"
     },
     {
       "id": "status_word",
@@ -58,12 +70,22 @@
       "address": 20,
       "length": 1,
       "dataType": "Binary",
+      "byteOrder": "ABCD",
+      "scale": 1,
+      "offset": 0,
+      "unit": "",
       "access": "ReadOnly",
+      "description": "",
       "bitLabels": {
-        "0": "Çalışıyor",
+        "0": "\u00C7al\u0131\u015F\u0131yor",
         "1": "Hata Var",
-        "2": "Aşırı Sıcaklık"
-      }
+        "2": "A\u015F\u0131r\u0131 S\u0131cakl\u0131k"
+      },
+      "hexAddress": "0x0014",
+      "modiconAddress": "40021",
+      "hmiMonitouchAddress": "4-00021",
+      "functionCodeSummary": "x03 (RO)",
+      "plcAddressSummary": "Offset: 20 (0x0014) | Oku: FC03 (x03) | Yaz: Yok (RO)"
     },
     {
       "id": "setpoint_rpm",
@@ -74,12 +96,19 @@
       "address": 30,
       "length": 1,
       "dataType": "UInt16",
-      "scale": 1.0,
-      "offset": 0.0,
+      "byteOrder": "ABCD",
+      "scale": 1,
+      "offset": 0,
       "unit": "RPM",
       "access": "ReadWrite",
       "minValue": 0,
-      "maxValue": 3000
+      "maxValue": 3000,
+      "description": "",
+      "hexAddress": "0x001E",
+      "modiconAddress": "40031",
+      "hmiMonitouchAddress": "4-00031",
+      "functionCodeSummary": "x03 / x06",
+      "plcAddressSummary": "Offset: 30 (0x001E) | Oku: FC03 (x03) | Yaz: FC06 (x06)"
     }
   ]
 }

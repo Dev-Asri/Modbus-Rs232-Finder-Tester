@@ -5,6 +5,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -149,6 +150,155 @@ public sealed record ProfileCatalogEntry(
     public override string ToString() => DisplayName;
 }
 
+public sealed partial class ProfileBuilderRegisterItem : ObservableObject
+{
+    [ObservableProperty] private string _id = string.Empty;
+    [ObservableProperty] private string _name = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OneBasedAddress))]
+    [NotifyPropertyChangedFor(nameof(ModiconAddress))]
+    [NotifyPropertyChangedFor(nameof(HmiMonitouchAddress))]
+    [NotifyPropertyChangedFor(nameof(FunctionCodeSummary))]
+    [NotifyPropertyChangedFor(nameof(PlcAddressSummary))]
+    private ModbusArea _area = ModbusArea.HoldingRegister;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FunctionCodeSummary))]
+    [NotifyPropertyChangedFor(nameof(PlcAddressSummary))]
+    private byte _functionCode = 3;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FunctionCodeSummary))]
+    [NotifyPropertyChangedFor(nameof(PlcAddressSummary))]
+    private byte? _writeFunctionCode;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HexAddress))]
+    [NotifyPropertyChangedFor(nameof(OneBasedAddress))]
+    [NotifyPropertyChangedFor(nameof(ModiconAddress))]
+    [NotifyPropertyChangedFor(nameof(HmiMonitouchAddress))]
+    [NotifyPropertyChangedFor(nameof(PlcAddressSummary))]
+    private ushort _address;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FunctionCodeSummary))]
+    [NotifyPropertyChangedFor(nameof(PlcAddressSummary))]
+    private ushort _length = 1;
+
+    [ObservableProperty] private ModbusDataType _dataType = ModbusDataType.UInt16;
+    [ObservableProperty] private ByteOrder _byteOrder = ByteOrder.ABCD;
+    [ObservableProperty] private double _scale = 1.0;
+    [ObservableProperty] private double _offset;
+    [ObservableProperty] private string _unit = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FunctionCodeSummary))]
+    [NotifyPropertyChangedFor(nameof(PlcAddressSummary))]
+    private RegisterAccess _access = RegisterAccess.ReadOnly;
+
+    [ObservableProperty] private double? _alarmLow;
+    [ObservableProperty] private double? _alarmHigh;
+    [ObservableProperty] private string _bitLabelsText = string.Empty;
+    [ObservableProperty] private string _description = string.Empty;
+
+    public string HexAddress => $"0x{Address:X4}";
+    public int OneBasedAddress => AddressConverter.ToDisplayAddress(Address, 1, Area);
+    public string ModiconAddress => RegisterDefinition.FormatModiconAddress(Area, Address);
+    public string HmiMonitouchAddress => RegisterDefinition.FormatHmiMonitouchAddress(Area, Address);
+    public string FunctionCodeSummary => RegisterDefinition.FormatFunctionCodeSummary(Area, FunctionCode, WriteFunctionCode, Access, Length);
+    public string PlcAddressSummary => RegisterDefinition.FormatPlcAddressSummary(Area, Address, FunctionCode, WriteFunctionCode, Access, Length);
+
+    public RegisterDefinition ToRegisterDefinition()
+    {
+        byte fc = Area switch
+        {
+            ModbusArea.Coil => (byte)1,
+            ModbusArea.DiscreteInput => (byte)2,
+            ModbusArea.InputRegister => (byte)4,
+            _ => (byte)3
+        };
+
+        byte? wfc = WriteFunctionCode;
+        if (Access != RegisterAccess.ReadOnly && !wfc.HasValue)
+        {
+            wfc = Area == ModbusArea.Coil
+                ? (byte)5
+                : (Length > 1 ? (byte)16 : (byte)6);
+        }
+
+        return new RegisterDefinition
+        {
+            Id = string.IsNullOrWhiteSpace(Id) ? $"reg_{Address}" : Id.Trim(),
+            Name = string.IsNullOrWhiteSpace(Name) ? $"Register {Address}" : Name.Trim(),
+            Area = Area,
+            FunctionCode = fc,
+            WriteFunctionCode = wfc,
+            Address = Address,
+            Length = Math.Max((ushort)1, Length),
+            DataType = DataType,
+            ByteOrder = ByteOrder,
+            Scale = Scale == 0 ? 1.0 : Scale,
+            Offset = Offset,
+            Unit = Unit?.Trim() ?? string.Empty,
+            Access = Access,
+            AlarmLow = AlarmLow,
+            AlarmHigh = AlarmHigh,
+            Description = Description?.Trim() ?? string.Empty,
+            BitLabels = ParseBitLabels(BitLabelsText)
+        };
+    }
+
+    public static ProfileBuilderRegisterItem FromDefinition(RegisterDefinition d)
+    {
+        string bits = d.BitLabels is { Count: > 0 }
+            ? string.Join(", ", d.BitLabels.Select(kv => $"{kv.Key}={kv.Value}"))
+            : string.Empty;
+
+        return new ProfileBuilderRegisterItem
+        {
+            Id = d.Id,
+            Name = d.Name,
+            Area = d.Area,
+            FunctionCode = d.FunctionCode,
+            WriteFunctionCode = d.WriteFunctionCode,
+            Address = d.Address,
+            Length = d.Length,
+            DataType = d.DataType,
+            ByteOrder = d.ByteOrder,
+            Scale = d.Scale,
+            Offset = d.Offset,
+            Unit = d.Unit,
+            Access = d.Access,
+            AlarmLow = d.AlarmLow,
+            AlarmHigh = d.AlarmHigh,
+            BitLabelsText = bits,
+            Description = d.Description
+        };
+    }
+
+    public static Dictionary<string, string>? ParseBitLabels(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return null;
+
+        var dict = new Dictionary<string, string>();
+        foreach (string part in text.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int eq = part.IndexOf('=');
+            if (eq < 0) eq = part.IndexOf(':');
+            if (eq > 0 && eq < part.Length - 1)
+            {
+                string key = part[..eq].Trim();
+                string val = part[(eq + 1)..].Trim();
+                if (!string.IsNullOrEmpty(key) && !string.IsNullOrEmpty(val))
+                    dict[key] = val;
+            }
+        }
+        return dict.Count > 0 ? dict : null;
+    }
+}
+
 /// <summary>
 /// Main MVVM coordinator for connection, simulator, polling, inspector, sniffer, discovery, logging, and alarms.
 /// </summary>
@@ -206,12 +356,22 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
                     continue;
 
                 string targetPath = Path.Combine(profilesDir, fileName);
-                if (File.Exists(targetPath))
-                    continue;
-
                 using Stream? stream = asm.GetManifestResourceStream(resName);
                 if (stream is null)
                     continue;
+
+                if (File.Exists(targetPath))
+                {
+                    try
+                    {
+                        string existingText = File.ReadAllText(targetPath, Encoding.UTF8);
+                        if (existingText.Contains("\"hmiMonitouchAddress\"", StringComparison.Ordinal))
+                            continue;
+                    }
+                    catch
+                    {
+                    }
+                }
 
                 using FileStream fs = File.Create(targetPath);
                 stream.CopyTo(fs);
@@ -295,6 +455,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
         RefreshComPorts();
         RefreshProfileCatalog();
         LoadSampleProfileSilently();
+        NewBuilderProfile();
         LoadUserSettings();
         PropertyChanged += OnSelfPropertyChangedForPersistence;
     }
@@ -636,6 +797,264 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
     [ObservableProperty] private bool _rs232ScanStopBits1 = true;
     [ObservableProperty] private bool _rs232ScanStopBits2;
 
+    // ==================== MANUAL PROFILE BUILDER / EDITOR PROPERTIES ====================
+    public IReadOnlyList<ModbusDataType> BuilderDataTypes { get; } = Enum.GetValues<ModbusDataType>();
+    public IReadOnlyList<ByteOrder> BuilderByteOrders { get; } = Enum.GetValues<ByteOrder>();
+    public IReadOnlyList<RegisterAccess> BuilderAccessOptions { get; } = Enum.GetValues<RegisterAccess>();
+    public ObservableCollection<ProfileBuilderRegisterItem> BuilderRegisters { get; } = new();
+
+    [ObservableProperty] private string _builderProfileId = "custom-device-v1";
+    [ObservableProperty] private string _builderDeviceName = "Yeni Modbus Cihazı";
+    [ObservableProperty] private string _builderVendorName = "Üretici";
+    [ObservableProperty] private string _builderProductCode = "MODEL-01";
+    [ObservableProperty] private string _builderRevision = "1.0";
+    [ObservableProperty] private ByteOrder _builderDefaultByteOrder = ByteOrder.ABCD;
+    [ObservableProperty] private int _builderPollIntervalMs = 1000;
+    [ObservableProperty] private int _builderTimeoutMs = 1000;
+    [ObservableProperty] private int _builderRetryCount = 2;
+    [ObservableProperty] private string _builderDescription = "RS-485 Bağlantı: A(+) ve B(-) klemensleri | Varsayılan Haberleşme: 9600, 8-N-1, Slave ID=1.";
+
+    // Single Register Form in Profile Builder
+    public ObservableCollection<string> BuilderQuickFormatOptions { get; } = new()
+    {
+        "Tam Sayı (±Int16, Scale = 1)",
+        "1 Ondalık — 0.1 (Örn: 245 → 24.5 °C)",
+        "2 Ondalık — 0.01 (Örn: 5000 → 50.00 Hz)",
+        "3 Ondalık — 0.001 (Örn: 1250 → 1.250)",
+        "Pozitif Tam Sayı (UInt16, 0..65535, Scale = 1)",
+        "32-Bit Virgüllü Sayı (Float32 / REAL, 2 Reg)",
+        "32-Bit Büyük Tam Sayı (Int32, 2 Reg)",
+        "Dijital Bit — 0/1 (Coil / Discrete Bool)",
+        "Özel (Gelişmiş Ayarlardan)"
+    };
+
+    private bool _suppressQuickFormatSync;
+
+    [ObservableProperty] private string _builderPdfPasteText = string.Empty;
+    [ObservableProperty] private int _builderQuickFormatIndex = 1;
+    [ObservableProperty] private string _builderRegId = string.Empty;
+    [ObservableProperty] private string _builderRegName = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BuilderAddressPreviewText))]
+    private ModbusArea _builderRegArea = ModbusArea.HoldingRegister;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BuilderAddressPreviewText))]
+    private string _builderRegAddressText = "0";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BuilderAddressPreviewText))]
+    private bool _builderRegInputIsOneBased;
+    [ObservableProperty] private ModbusDataType _builderRegDataType = ModbusDataType.Int16;
+    [ObservableProperty] private ushort _builderRegLength = 1;
+    [ObservableProperty] private ByteOrder _builderRegByteOrder = ByteOrder.ABCD;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BuilderAddressPreviewText))]
+    private RegisterAccess _builderRegAccess = RegisterAccess.ReadWrite;
+    [ObservableProperty] private string _builderRegScaleText = "0.1";
+    [ObservableProperty] private string _builderRegOffsetText = "0";
+    [ObservableProperty] private string _builderRegUnit = "°C";
+    [ObservableProperty] private string _builderRegAlarmLowText = string.Empty;
+    [ObservableProperty] private string _builderRegAlarmHighText = string.Empty;
+    [ObservableProperty] private string _builderRegBitLabelsText = string.Empty;
+    [ObservableProperty] private string _builderRegDescription = string.Empty;
+    [ObservableProperty] private ProfileBuilderRegisterItem? _selectedBuilderRegister;
+    [ObservableProperty] private string _builderStatusText = "PDF'den satır yapıştırıp '🪄 Parse Et' diyebilir veya Hızlı Giriş kutularından ekleyebilirsiniz.";
+
+    public string BuilderAddressPreviewText
+    {
+        get
+        {
+            if (!TryParseBuilderAddress(BuilderRegAddressText, BuilderRegInputIsOneBased, BuilderRegArea, out ushort zeroAddr))
+                return IsEnglish ? "Invalid address" : "Geçersiz adres";
+
+            string areaShort = BuilderRegArea switch
+            {
+                ModbusArea.HoldingRegister => "Holding (FC03)",
+                ModbusArea.InputRegister => "Input (FC04)",
+                ModbusArea.Coil => "Coil (FC01/05)",
+                ModbusArea.DiscreteInput => "Discrete (FC02)",
+                _ => "Holding (FC03)"
+            };
+            string accessShort = BuilderRegAccess switch
+            {
+                RegisterAccess.ReadWrite => "R/W",
+                RegisterAccess.WriteOnly => "WO",
+                _ => "RO"
+            };
+            return $"{areaShort} • {accessShort} • 0-Adr: {zeroAddr} (0x{zeroAddr:X4})";
+        }
+    }
+
+    partial void OnBuilderQuickFormatIndexChanged(int value)
+    {
+        if (_suppressQuickFormatSync)
+            return;
+
+        _suppressQuickFormatSync = true;
+        try
+        {
+            switch (value)
+            {
+                case 0: // Tam Sayı (±Int16, Scale = 1)
+                    BuilderRegDataType = ModbusDataType.Int16;
+                    BuilderRegLength = 1;
+                    BuilderRegScaleText = "1";
+                    break;
+                case 1: // 1 Ondalık — 0.1
+                    BuilderRegDataType = ModbusDataType.Int16;
+                    BuilderRegLength = 1;
+                    BuilderRegScaleText = "0.1";
+                    break;
+                case 2: // 2 Ondalık — 0.01
+                    BuilderRegDataType = ModbusDataType.UInt16;
+                    BuilderRegLength = 1;
+                    BuilderRegScaleText = "0.01";
+                    break;
+                case 3: // 3 Ondalık — 0.001
+                    BuilderRegDataType = ModbusDataType.Int16;
+                    BuilderRegLength = 1;
+                    BuilderRegScaleText = "0.001";
+                    break;
+                case 4: // Pozitif Tam Sayı (UInt16, Scale = 1)
+                    BuilderRegDataType = ModbusDataType.UInt16;
+                    BuilderRegLength = 1;
+                    BuilderRegScaleText = "1";
+                    break;
+                case 5: // 32-Bit Virgüllü Sayı (Float32, 2 Reg)
+                    BuilderRegDataType = ModbusDataType.Float32;
+                    BuilderRegLength = 2;
+                    BuilderRegScaleText = "1";
+                    break;
+                case 6: // 32-Bit Büyük Tam Sayı (Int32, 2 Reg)
+                    BuilderRegDataType = ModbusDataType.Int32;
+                    BuilderRegLength = 2;
+                    BuilderRegScaleText = "1";
+                    break;
+                case 7: // Dijital Bit — 0/1 (Bool)
+                    BuilderRegDataType = ModbusDataType.Bool;
+                    BuilderRegLength = 1;
+                    BuilderRegScaleText = "1";
+                    BuilderRegUnit = string.Empty;
+                    break;
+            }
+        }
+        finally
+        {
+            _suppressQuickFormatSync = false;
+        }
+    }
+
+    partial void OnBuilderRegAddressTextChanged(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return;
+
+        string t = value.Trim();
+
+        // Auto-detect Area & Access when user types 40001, 40001(0000), 31001, 10001, 00001
+        Match parenMatch = Regex.Match(t, @"^(?<mod>[0134]\d{4,5})\s*\(\s*(?:0x)?(?<hex>[0-9A-Fa-f]{1,4})h?\s*\)$");
+        string modCandidate = parenMatch.Success ? parenMatch.Groups["mod"].Value : t;
+
+        if (modCandidate.Length == 5 && modCandidate.All(char.IsDigit))
+        {
+            char prefix = modCandidate[0];
+            if (prefix == '4')
+            {
+                BuilderRegArea = ModbusArea.HoldingRegister;
+                BuilderRegAccess = RegisterAccess.ReadWrite;
+            }
+            else if (prefix == '3')
+            {
+                BuilderRegArea = ModbusArea.InputRegister;
+                BuilderRegAccess = RegisterAccess.ReadOnly;
+            }
+            else if (prefix == '1')
+            {
+                BuilderRegArea = ModbusArea.DiscreteInput;
+                BuilderRegAccess = RegisterAccess.ReadOnly;
+                BuilderQuickFormatIndex = 7; // Bool
+            }
+            else if (prefix == '0' && modCandidate != "00000")
+            {
+                BuilderRegArea = ModbusArea.Coil;
+                BuilderRegAccess = RegisterAccess.ReadWrite;
+                BuilderQuickFormatIndex = 7; // Bool
+            }
+        }
+
+        OnPropertyChanged(nameof(BuilderAddressPreviewText));
+    }
+
+    partial void OnBuilderRegDataTypeChanged(ModbusDataType value)
+    {
+        BuilderRegLength = value switch
+        {
+            ModbusDataType.Int32 or ModbusDataType.UInt32 or ModbusDataType.Float32 => 2,
+            ModbusDataType.Float64 => 4,
+            _ => 1
+        };
+        SyncQuickFormatFromAdvanced();
+    }
+
+    partial void OnBuilderRegScaleTextChanged(string value) => SyncQuickFormatFromAdvanced();
+
+    private void SyncQuickFormatFromAdvanced()
+    {
+        if (_suppressQuickFormatSync)
+            return;
+
+        _suppressQuickFormatSync = true;
+        try
+        {
+            string s = BuilderRegScaleText?.Trim().Replace(',', '.') ?? "1";
+            if (BuilderRegDataType == ModbusDataType.Bool)
+                BuilderQuickFormatIndex = 7;
+            else if (BuilderRegDataType == ModbusDataType.Float32)
+                BuilderQuickFormatIndex = 5;
+            else if (BuilderRegDataType is ModbusDataType.Int32 or ModbusDataType.UInt32)
+                BuilderQuickFormatIndex = 6;
+            else if (BuilderRegDataType == ModbusDataType.Int16 && s == "1")
+                BuilderQuickFormatIndex = 0;
+            else if (s is "0.1" or ".1")
+                BuilderQuickFormatIndex = 1;
+            else if (s is "0.01" or ".01")
+                BuilderQuickFormatIndex = 2;
+            else if (s is "0.001" or ".001")
+                BuilderQuickFormatIndex = 3;
+            else if (BuilderRegDataType == ModbusDataType.UInt16 && s == "1")
+                BuilderQuickFormatIndex = 4;
+            else
+                BuilderQuickFormatIndex = 8; // Özel
+        }
+        finally
+        {
+            _suppressQuickFormatSync = false;
+        }
+    }
+
+    partial void OnSelectedBuilderRegisterChanged(ProfileBuilderRegisterItem? value)
+    {
+        if (value is null)
+            return;
+
+        BuilderRegId = value.Id;
+        BuilderRegName = value.Name;
+        BuilderRegArea = value.Area;
+        BuilderRegInputIsOneBased = false;
+        BuilderRegAddressText = value.Address.ToString(CultureInfo.InvariantCulture);
+        BuilderRegDataType = value.DataType;
+        BuilderRegLength = value.Length;
+        BuilderRegByteOrder = value.ByteOrder;
+        BuilderRegAccess = value.Access;
+        BuilderRegScaleText = value.Scale.ToString(CultureInfo.InvariantCulture);
+        BuilderRegOffsetText = value.Offset.ToString(CultureInfo.InvariantCulture);
+        BuilderRegUnit = value.Unit;
+        BuilderRegAlarmLowText = value.AlarmLow?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        BuilderRegAlarmHighText = value.AlarmHigh?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        BuilderRegBitLabelsText = value.BitLabelsText;
+        BuilderRegDescription = value.Description;
+        SyncQuickFormatFromAdvanced();
+    }
+
     public string SelectedRs232SummaryText
     {
         get
@@ -774,6 +1193,44 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
             : "Aktif Komut Göndererek Arama (Sorgu-Yanıt Cihazları)");
         SelectedRs232AutoBaudMode = Rs232AutoBaudModes[Math.Clamp(rs232ModeIdx, 0, Rs232AutoBaudModes.Count - 1)];
 
+        // Profile Builder Quick Format Options
+        int qfIdx = Math.Clamp(BuilderQuickFormatIndex, 0, 8);
+        _suppressQuickFormatSync = true;
+        try
+        {
+            BuilderQuickFormatOptions.Clear();
+            if (isEn)
+            {
+                BuilderQuickFormatOptions.Add("Integer (±Int16, Scale = 1)");
+                BuilderQuickFormatOptions.Add("1 Decimal — 0.1 (e.g. 245 -> 24.5 °C)");
+                BuilderQuickFormatOptions.Add("2 Decimals — 0.01 (e.g. 5000 -> 50.00 Hz)");
+                BuilderQuickFormatOptions.Add("3 Decimals — 0.001 (e.g. 1250 -> 1.250)");
+                BuilderQuickFormatOptions.Add("Unsigned Integer (UInt16, 0..65535, Scale = 1)");
+                BuilderQuickFormatOptions.Add("32-Bit Float (Float32 / REAL, 2 Regs)");
+                BuilderQuickFormatOptions.Add("32-Bit Large Integer (Int32, 2 Regs)");
+                BuilderQuickFormatOptions.Add("Digital Bit — 0/1 (Coil / Discrete Bool)");
+                BuilderQuickFormatOptions.Add("Custom (From Advanced Settings)");
+            }
+            else
+            {
+                BuilderQuickFormatOptions.Add("Tam Sayı (±Int16, Scale = 1)");
+                BuilderQuickFormatOptions.Add("1 Ondalık — 0.1 (Örn: 245 → 24.5 °C)");
+                BuilderQuickFormatOptions.Add("2 Ondalık — 0.01 (Örn: 5000 → 50.00 Hz)");
+                BuilderQuickFormatOptions.Add("3 Ondalık — 0.001 (Örn: 1250 → 1.250)");
+                BuilderQuickFormatOptions.Add("Pozitif Tam Sayı (UInt16, 0..65535, Scale = 1)");
+                BuilderQuickFormatOptions.Add("32-Bit Virgüllü Sayı (Float32 / REAL, 2 Reg)");
+                BuilderQuickFormatOptions.Add("32-Bit Büyük Tam Sayı (Int32, 2 Reg)");
+                BuilderQuickFormatOptions.Add("Dijital Bit — 0/1 (Coil / Discrete Bool)");
+                BuilderQuickFormatOptions.Add("Özel (Gelişmiş Ayarlardan)");
+            }
+            BuilderQuickFormatIndex = qfIdx;
+        }
+        finally
+        {
+            _suppressQuickFormatSync = false;
+        }
+        OnPropertyChanged(nameof(BuilderAddressPreviewText));
+
         Rs232StatusText = IsRs232Open
             ? (isEn ? $"RS-232 Open ({Rs232ComPort})" : $"RS-232 Açık ({Rs232ComPort})")
             : (isEn ? "RS-232 Closed" : "RS-232 Kapalı");
@@ -819,6 +1276,16 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
                     DeviceProfile p = _profileRepository.LoadAsync(file).GetAwaiter().GetResult();
                     if (string.IsNullOrWhiteSpace(p.ProfileId) || entriesByProfileId.ContainsKey(p.ProfileId))
                         continue;
+
+                    try
+                    {
+                        string rawText = File.ReadAllText(file, Encoding.UTF8);
+                        if (!rawText.Contains("\"hmiMonitouchAddress\"", StringComparison.Ordinal))
+                            _profileRepository.SaveAsync(p, file).GetAwaiter().GetResult();
+                    }
+                    catch
+                    {
+                    }
 
                     string vendorPrefix = !string.IsNullOrWhiteSpace(p.DeviceInfo.VendorName)
                         ? $"{p.DeviceInfo.VendorName} — "
@@ -882,8 +1349,13 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
                 bool match =
                     row.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                     row.Id.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    row.ZeroBasedAddress.ToString(CultureInfo.InvariantCulture).Contains(q, StringComparison.OrdinalIgnoreCase) ||
                     row.DisplayAddress.ToString(CultureInfo.InvariantCulture).Contains(q, StringComparison.OrdinalIgnoreCase) ||
                     row.HexAddress.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    row.HmiMonitouchAddress.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    row.HmiSixDigitAddress.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    row.ModiconAddress.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    row.FunctionCodeSummary.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                     row.Description.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                     row.Unit.Contains(q, StringComparison.OrdinalIgnoreCase);
 
@@ -2540,6 +3012,763 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
         OpenRs232();
     }
 
+    // ==================== MANUAL PROFILE BUILDER COMMANDS ====================
+    [RelayCommand]
+    private void OpenProfileBuilderTab()
+    {
+        IsRs232Workspace = false;
+        SelectedTabIndex = 7;
+    }
+
+    [RelayCommand]
+    private void NewBuilderProfile()
+    {
+        BuilderProfileId = "custom-device-v1";
+        BuilderDeviceName = IsEnglish ? "New Modbus Device" : "Yeni Modbus Cihazı";
+        BuilderVendorName = IsEnglish ? "Custom Vendor" : "Üretici";
+        BuilderProductCode = "MODEL-01";
+        BuilderRevision = "1.0";
+        BuilderDefaultByteOrder = ByteOrder.ABCD;
+        BuilderPollIntervalMs = 1000;
+        BuilderTimeoutMs = 1000;
+        BuilderRetryCount = 2;
+        BuilderDescription = IsEnglish
+            ? "RS-485 Wiring: Connect A(+) and B(-) terminals | Default Framing: 9600, 8-N-1, Slave ID=1."
+            : "RS-485 Bağlantı: A(+) ve B(-) klemensleri | Varsayılan Haberleşme: 9600, 8-N-1, Slave ID=1.";
+
+        BuilderRegisters.Clear();
+        ClearBuilderRegisterForm(nextAddress: 0);
+        BuilderStatusText = IsEnglish
+            ? "New blank profile template initialized. Add registers using the form on the left."
+            : "Yeni boş profil şablonu hazırlandı. Soldaki formdan parametre (register) ekleyebilirsiniz.";
+    }
+
+    [RelayCommand]
+    private void LoadActiveProfileToBuilder()
+    {
+        if (_activeProfile is null)
+        {
+            BuilderStatusText = IsEnglish ? "No active profile loaded." : "Yüklü aktif bir profil bulunamadı.";
+            return;
+        }
+
+        BuilderProfileId = _activeProfile.ProfileId;
+        BuilderDeviceName = _activeProfile.DeviceInfo.Name;
+        BuilderVendorName = _activeProfile.DeviceInfo.VendorName;
+        BuilderProductCode = _activeProfile.DeviceInfo.ProductCode;
+        BuilderRevision = _activeProfile.DeviceInfo.Revision;
+        BuilderDefaultByteOrder = _activeProfile.Defaults.ByteOrder;
+        BuilderPollIntervalMs = _activeProfile.Defaults.PollIntervalMs;
+        BuilderTimeoutMs = _activeProfile.Defaults.TimeoutMs;
+        BuilderRetryCount = _activeProfile.Defaults.RetryCount;
+        BuilderDescription = !string.IsNullOrWhiteSpace(_activeProfile.DeviceInfo.Description)
+            ? _activeProfile.DeviceInfo.Description
+            : _activeProfile.Notes;
+
+        BuilderRegisters.Clear();
+        foreach (RegisterDefinition reg in _activeProfile.Registers)
+        {
+            BuilderRegisters.Add(ProfileBuilderRegisterItem.FromDefinition(reg));
+        }
+
+        SelectedBuilderRegister = BuilderRegisters.FirstOrDefault();
+        BuilderStatusText = IsEnglish
+            ? $"✓ Loaded active profile '{BuilderDeviceName}' ({BuilderRegisters.Count} registers) into editor."
+            : $"✓ Aktif profil '{BuilderDeviceName}' ({BuilderRegisters.Count} kayıt) düzenleyiciye yüklendi.";
+    }
+
+    [RelayCommand]
+    private void AddBuilderRegister()
+    {
+        if (!TryBuildRegisterItemFromForm(out ProfileBuilderRegisterItem? item, out string error))
+        {
+            BuilderStatusText = error;
+            MessageBox.Show(error, IsEnglish ? "Invalid Register Input" : "Geçersiz Parametre Girişi", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        BuilderRegisters.Add(item!);
+        SelectedBuilderRegister = item;
+
+        ushort nextAddr = (ushort)Math.Min(ushort.MaxValue, item!.Address + Math.Max((ushort)1, item.Length));
+        ClearBuilderRegisterForm(nextAddr);
+
+        BuilderStatusText = IsEnglish
+            ? $"✓ Added register '{item.Name}' (@{item.Address} / {item.HexAddress}). Total registers: {BuilderRegisters.Count}"
+            : $"✓ Parametre eklendi: '{item.Name}' (@{item.Address} / {item.HexAddress}). Toplam kayıt: {BuilderRegisters.Count}";
+    }
+
+    [RelayCommand]
+    private void UpdateSelectedBuilderRegister()
+    {
+        if (SelectedBuilderRegister is null)
+        {
+            BuilderStatusText = IsEnglish
+                ? "Please select a register row from the table on the right to update."
+                : "Güncellemek için lütfen sağdaki tablodan bir parametre satırı seçin.";
+            return;
+        }
+
+        if (!TryBuildRegisterItemFromForm(out ProfileBuilderRegisterItem? updated, out string error))
+        {
+            BuilderStatusText = error;
+            MessageBox.Show(error, IsEnglish ? "Invalid Register Input" : "Geçersiz Parametre Girişi", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        int idx = BuilderRegisters.IndexOf(SelectedBuilderRegister);
+        if (idx >= 0 && updated is not null)
+        {
+            BuilderRegisters[idx] = updated;
+            SelectedBuilderRegister = updated;
+            BuilderStatusText = IsEnglish
+                ? $"✓ Updated register '{updated.Name}' (@{updated.Address} / {updated.HexAddress})."
+                : $"✓ Parametre güncellendi: '{updated.Name}' (@{updated.Address} / {updated.HexAddress}).";
+        }
+    }
+
+    [RelayCommand]
+    private void DeleteSelectedBuilderRegister()
+    {
+        if (SelectedBuilderRegister is null)
+            return;
+
+        string removedName = SelectedBuilderRegister.Name;
+        int idx = BuilderRegisters.IndexOf(SelectedBuilderRegister);
+        BuilderRegisters.Remove(SelectedBuilderRegister);
+
+        if (BuilderRegisters.Count > 0)
+            SelectedBuilderRegister = BuilderRegisters[Math.Clamp(idx, 0, BuilderRegisters.Count - 1)];
+        else
+            SelectedBuilderRegister = null;
+
+        BuilderStatusText = IsEnglish
+            ? $"🗑 Removed register '{removedName}'. Remaining: {BuilderRegisters.Count}"
+            : $"🗑 '{removedName}' silindi. Kalan kayıt: {BuilderRegisters.Count}";
+    }
+
+    [RelayCommand]
+    private void MoveBuilderRegisterUp()
+    {
+        if (SelectedBuilderRegister is null)
+            return;
+
+        int idx = BuilderRegisters.IndexOf(SelectedBuilderRegister);
+        if (idx > 0)
+        {
+            ProfileBuilderRegisterItem item = SelectedBuilderRegister;
+            BuilderRegisters.Move(idx, idx - 1);
+            SelectedBuilderRegister = item;
+        }
+    }
+
+    [RelayCommand]
+    private void MoveBuilderRegisterDown()
+    {
+        if (SelectedBuilderRegister is null)
+            return;
+
+        int idx = BuilderRegisters.IndexOf(SelectedBuilderRegister);
+        if (idx >= 0 && idx < BuilderRegisters.Count - 1)
+        {
+            ProfileBuilderRegisterItem item = SelectedBuilderRegister;
+            BuilderRegisters.Move(idx, idx + 1);
+            SelectedBuilderRegister = item;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveBuilderProfileToCatalogAsync()
+    {
+        if (!TryBuildDeviceProfileFromBuilder(out DeviceProfile? profile, out string error))
+        {
+            BuilderStatusText = error;
+            MessageBox.Show(error, IsEnglish ? "Profile Validation Error" : "Profil Doğrulama Hatası", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            string profilesDir = Path.Combine(AppRootDirectory, "profiles");
+            Directory.CreateDirectory(profilesDir);
+
+            string safeFileName = SanitizeFileName(profile!.ProfileId);
+            if (!safeFileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                safeFileName += ".json";
+
+            string fullPath = Path.Combine(profilesDir, safeFileName);
+            await _profileRepository.SaveAsync(profile, fullPath);
+
+            // Also save to source profiles folder if running inside workspace
+            string workspaceProfilesDir = Path.GetFullPath(Path.Combine(AppRootDirectory, "..", "..", "..", "..", "profiles"));
+            if (Directory.Exists(workspaceProfilesDir) && !workspaceProfilesDir.Equals(profilesDir, StringComparison.OrdinalIgnoreCase))
+            {
+                try { await _profileRepository.SaveAsync(profile, Path.Combine(workspaceProfilesDir, safeFileName)); } catch { }
+            }
+
+            _activeProfileFilePath = fullPath;
+            ApplyProfile(profile);
+            RefreshProfileCatalog();
+            SaveUserSettings();
+
+            BuilderStatusText = IsEnglish
+                ? $"✓ Profile '{profile.DeviceInfo.Name}' saved to '{fullPath}' ({profile.Registers.Count} registers) and activated!"
+                : $"✓ '{profile.DeviceInfo.Name}' profili '{fullPath}' dosyasına kaydedildi ({profile.Registers.Count} kayıt) ve aktif edildi!";
+            AddSystemLog(BuilderStatusText);
+        }
+        catch (Exception ex)
+        {
+            BuilderStatusText = $"Profil kaydetme hatası: {ex.Message}";
+            MessageBox.Show(ex.Message, IsEnglish ? "Save Error" : "Kaydetme Hatası", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    public async Task SaveBuilderProfileToCustomPathAsync(string filePath)
+    {
+        if (!TryBuildDeviceProfileFromBuilder(out DeviceProfile? profile, out string error))
+        {
+            BuilderStatusText = error;
+            MessageBox.Show(error, IsEnglish ? "Profile Validation Error" : "Profil Doğrulama Hatası", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        await _profileRepository.SaveAsync(profile!, filePath);
+        _activeProfileFilePath = filePath;
+        ApplyProfile(profile!);
+        RefreshProfileCatalog();
+        SaveUserSettings();
+
+        BuilderStatusText = IsEnglish
+            ? $"✓ Profile saved to '{filePath}' and loaded into Live Monitor."
+            : $"✓ Profil '{filePath}' konumuna kaydedildi ve Canlı İzlemeye yüklendi.";
+        AddSystemLog(BuilderStatusText);
+    }
+
+    private bool TryBuildDeviceProfileFromBuilder(out DeviceProfile? profile, out string error)
+    {
+        profile = null;
+        error = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(BuilderDeviceName))
+        {
+            error = IsEnglish ? "Please enter a Device Name." : "Lütfen Cihaz Adı girin.";
+            return false;
+        }
+
+        if (BuilderRegisters.Count == 0)
+        {
+            error = IsEnglish
+                ? "Please add at least one register to the profile before saving."
+                : "Profili kaydetmeden önce lütfen en az bir parametre (register) ekleyin.";
+            return false;
+        }
+
+        string profileId = string.IsNullOrWhiteSpace(BuilderProfileId)
+            ? SanitizeFileName(BuilderDeviceName.ToLowerInvariant())
+            : SanitizeFileName(BuilderProfileId.Trim().ToLowerInvariant());
+
+        BuilderProfileId = profileId;
+
+        var usedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var regs = new List<RegisterDefinition>(BuilderRegisters.Count);
+        for (int i = 0; i < BuilderRegisters.Count; i++)
+        {
+            RegisterDefinition def = BuilderRegisters[i].ToRegisterDefinition();
+            string baseId = string.IsNullOrWhiteSpace(def.Id) ? $"reg_{def.Address}" : def.Id;
+            string uniqueId = baseId;
+            int suffix = 2;
+            while (!usedIds.Add(uniqueId))
+            {
+                uniqueId = $"{baseId}_{suffix++}";
+            }
+            def.Id = uniqueId;
+            regs.Add(def);
+        }
+
+        profile = new DeviceProfile
+        {
+            SchemaVersion = "1.0",
+            ProfileId = profileId,
+            DeviceInfo = new DeviceInfoMetadata
+            {
+                Name = BuilderDeviceName.Trim(),
+                VendorName = BuilderVendorName?.Trim() ?? string.Empty,
+                ProductCode = BuilderProductCode?.Trim() ?? string.Empty,
+                Revision = string.IsNullOrWhiteSpace(BuilderRevision) ? "1.0" : BuilderRevision.Trim(),
+                Description = BuilderDescription?.Trim() ?? string.Empty,
+                AutoMatchFc43 = true
+            },
+            Defaults = new ProfileDefaults
+            {
+                AddressBase = 0,
+                ByteOrder = BuilderDefaultByteOrder,
+                PollIntervalMs = Math.Max(100, BuilderPollIntervalMs),
+                TimeoutMs = Math.Max(50, BuilderTimeoutMs),
+                RetryCount = Math.Max(0, BuilderRetryCount)
+            },
+            Notes = BuilderDescription?.Trim() ?? string.Empty,
+            Registers = regs
+        };
+
+        return true;
+    }
+
+    private bool TryBuildRegisterItemFromForm(out ProfileBuilderRegisterItem? item, out string error)
+    {
+        item = null;
+        error = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(BuilderRegName))
+        {
+            error = IsEnglish ? "Please enter a Parameter Name." : "Lütfen Parametre Adı girin.";
+            return false;
+        }
+
+        if (!TryParseBuilderAddress(BuilderRegAddressText, BuilderRegInputIsOneBased, BuilderRegArea, out ushort zeroAddr))
+        {
+            error = IsEnglish
+                ? "Invalid register address. Enter a decimal address (0..65535), 1-based address (40001), or Hex (0x2000)."
+                : "Geçersiz adres! Lütfen 0-tabanlı (0..65535), 1-tabanlı (40001) veya Hex (0x2000) formatında geçerli bir adres girin.";
+            return false;
+        }
+
+        double scale = 1.0;
+        if (!string.IsNullOrWhiteSpace(BuilderRegScaleText))
+        {
+            string normScale = BuilderRegScaleText.Trim().Replace(',', '.');
+            if (!double.TryParse(normScale, NumberStyles.Float, CultureInfo.InvariantCulture, out scale) || scale == 0)
+            {
+                error = IsEnglish ? "Invalid Scale value (cannot be 0)." : "Geçersiz Ölçek (Scale) değeri (0 olamaz).";
+                return false;
+            }
+        }
+
+        double offset = 0.0;
+        if (!string.IsNullOrWhiteSpace(BuilderRegOffsetText))
+        {
+            string normOffset = BuilderRegOffsetText.Trim().Replace(',', '.');
+            double.TryParse(normOffset, NumberStyles.Float, CultureInfo.InvariantCulture, out offset);
+        }
+
+        double? alarmLow = null;
+        if (!string.IsNullOrWhiteSpace(BuilderRegAlarmLowText) &&
+            double.TryParse(BuilderRegAlarmLowText.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double al))
+        {
+            alarmLow = al;
+        }
+
+        double? alarmHigh = null;
+        if (!string.IsNullOrWhiteSpace(BuilderRegAlarmHighText) &&
+            double.TryParse(BuilderRegAlarmHighText.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double ah))
+        {
+            alarmHigh = ah;
+        }
+
+        string id = string.IsNullOrWhiteSpace(BuilderRegId)
+            ? $"{SanitizeFileName(BuilderRegName.ToLowerInvariant())}_{zeroAddr}"
+            : SanitizeFileName(BuilderRegId.Trim().ToLowerInvariant());
+
+        byte fc = BuilderRegArea switch
+        {
+            ModbusArea.Coil => (byte)1,
+            ModbusArea.DiscreteInput => (byte)2,
+            ModbusArea.InputRegister => (byte)4,
+            _ => (byte)3
+        };
+
+        item = new ProfileBuilderRegisterItem
+        {
+            Id = id,
+            Name = BuilderRegName.Trim(),
+            Area = BuilderRegArea,
+            FunctionCode = fc,
+            Address = zeroAddr,
+            Length = Math.Max((ushort)1, BuilderRegLength),
+            DataType = BuilderRegDataType,
+            ByteOrder = BuilderRegByteOrder,
+            Access = BuilderRegAccess,
+            Scale = scale,
+            Offset = offset,
+            Unit = BuilderRegUnit?.Trim() ?? string.Empty,
+            AlarmLow = alarmLow,
+            AlarmHigh = alarmHigh,
+            BitLabelsText = BuilderRegBitLabelsText?.Trim() ?? string.Empty,
+            Description = string.IsNullOrWhiteSpace(BuilderRegDescription)
+                ? BuilderRegName.Trim()
+                : BuilderRegDescription.Trim()
+        };
+
+        return true;
+    }
+
+    [RelayCommand]
+    private void ClearBuilderPdfPaste()
+    {
+        BuilderPdfPasteText = string.Empty;
+    }
+
+    [RelayCommand]
+    private void ParseBuilderPdfLine()
+    {
+        if (string.IsNullOrWhiteSpace(BuilderPdfPasteText))
+        {
+            BuilderStatusText = IsEnglish
+                ? "Please paste a register line from a PDF manual into the box above first."
+                : "Lütfen önce PDF kılavuzundan kopyaladığınız satırı yukarıdaki kutuya yapıştırın.";
+            return;
+        }
+
+        string rawInput = BuilderPdfPasteText.Trim();
+        string[] rawLines = rawInput
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(l => !string.IsNullOrWhiteSpace(l))
+            .ToArray();
+
+        string combined = string.Join(" ", rawLines);
+
+        // 1. Detect Address, Area & Access from the beginning (or anywhere in the line)
+        ModbusArea detectedArea = ModbusArea.HoldingRegister;
+        RegisterAccess detectedAccess = RegisterAccess.ReadWrite;
+        ushort detectedZeroAddr = 0;
+        bool addressFound = false;
+        string remainingText = combined;
+
+        // Pattern A: Modicon + Hex in parens at start (possibly repeated, e.g. "40001(0000) 40001(0000) CH1 SV...")
+        Match mModHex = Regex.Match(combined, @"^\s*(?:(?<mod>[0134]\d{4,5})\s*\(\s*(?:0x)?(?<hex>[0-9A-Fa-f]{1,4})h?\s*\)\s*)+", RegexOptions.IgnoreCase);
+        if (mModHex.Success)
+        {
+            string modStr = mModHex.Groups["mod"].Captures[0].Value;
+            string hexStr = mModHex.Groups["hex"].Captures[0].Value;
+            ApplyModiconPrefixToAreaAndAccess(modStr[0], out detectedArea, out detectedAccess);
+            if (!ushort.TryParse(hexStr, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out detectedZeroAddr) &&
+                int.TryParse(modStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out int modNum))
+            {
+                detectedZeroAddr = AddressConverter.ToZeroBased(modNum, 1, detectedArea);
+            }
+            addressFound = true;
+            remainingText = combined[mModHex.Length..].Trim();
+        }
+        else
+        {
+            // Pattern B: Standalone 5-digit Modicon at start (possibly repeated, e.g. "40001 40001 CH1 SV..." or "31001 Present Value")
+            Match mModOnly = Regex.Match(combined, @"^\s*(?:(?<mod>[0134]\d{4})\b\s*(?:\(\s*\d+\s*\)\s*)?)+");
+            if (mModOnly.Success)
+            {
+                string modStr = mModOnly.Groups["mod"].Captures[0].Value;
+                ApplyModiconPrefixToAreaAndAccess(modStr[0], out detectedArea, out detectedAccess);
+                if (int.TryParse(modStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out int modNum))
+                    detectedZeroAddr = AddressConverter.ToZeroBased(modNum, 1, detectedArea);
+                addressFound = true;
+                remainingText = combined[mModOnly.Length..].Trim();
+            }
+            else
+            {
+                // Pattern C: Hex address at start (e.g. "0x2000", "2000H", "03E8h", "(0000)")
+                Match mHex = Regex.Match(combined, @"^\s*(?:(?:\(\s*)?(?<hex>0x[0-9A-Fa-f]{1,4}|[0-9A-Fa-f]{2,4}[hH])(?:\s*\))?\s*)+");
+                if (mHex.Success)
+                {
+                    string h = mHex.Groups["hex"].Captures[0].Value.TrimEnd('h', 'H');
+                    if (h.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+                        h = h[2..];
+                    ushort.TryParse(h, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out detectedZeroAddr);
+                    addressFound = true;
+                    remainingText = combined[mHex.Length..].Trim();
+                }
+                else
+                {
+                    // Pattern D: Decimal address at start (e.g. "0", "100", "1000")
+                    Match mDec = Regex.Match(combined, @"^\s*(?<dec>\d{1,5})\b\s*");
+                    if (mDec.Success && ushort.TryParse(mDec.Groups["dec"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out detectedZeroAddr))
+                    {
+                        addressFound = true;
+                        remainingText = combined[mDec.Length..].Trim();
+                    }
+                }
+            }
+        }
+
+        // Check explicit Read/Write or Read-Only tokens in the text
+        if (Regex.IsMatch(combined, @"\b(R/O|RO|Read\s*Only|Input\s*Register|FC\s*0?4)\b", RegexOptions.IgnoreCase) &&
+            detectedArea == ModbusArea.HoldingRegister && !combined.StartsWith('4'))
+        {
+            detectedAccess = RegisterAccess.ReadOnly;
+        }
+        else if (Regex.IsMatch(combined, @"\b(R/W|RW|Read\s*/\s*Write|Write)\b", RegexOptions.IgnoreCase) &&
+                 detectedArea is ModbusArea.HoldingRegister or ModbusArea.Coil)
+        {
+            detectedAccess = RegisterAccess.ReadWrite;
+        }
+
+        // 2. Detect Engineering Unit
+        string detectedUnit = DetectUnitFromPdfText(combined);
+
+        // 3. Detect Bit Labels / Enumerations (e.g. "0: Run, 1: Stop" or "0=OFF 1=ON")
+        string detectedBits = ExtractBitLabelsFromPdfText(combined);
+
+        // 4. Detect DataType, Length & Scale
+        ModbusDataType detectedType;
+        ushort detectedLen = 1;
+        string detectedScale = "1";
+
+        if (detectedArea is ModbusArea.Coil or ModbusArea.DiscreteInput)
+        {
+            detectedType = ModbusDataType.Bool;
+            detectedLen = 1;
+            detectedScale = "1";
+            detectedUnit = string.Empty;
+        }
+        else if (Regex.IsMatch(combined, @"\b(Float32|FLOAT|REAL|IEEE\s*754)\b", RegexOptions.IgnoreCase))
+        {
+            detectedType = ModbusDataType.Float32;
+            detectedLen = 2;
+            detectedScale = "1";
+        }
+        else if (Regex.IsMatch(combined, @"\b(Int32|UInt32|DWord|32\s*-?\s*bit|2\s*word)\b", RegexOptions.IgnoreCase))
+        {
+            detectedType = ModbusDataType.Int32;
+            detectedLen = 2;
+            detectedScale = "1";
+        }
+        else
+        {
+            bool isSigned = detectedUnit is "°C" or "°F" ||
+                            Regex.IsMatch(combined, @"(-\d+|\b(Temp|Temperature|Sıcaklık|SV|PV|MV|Offset|Bias|Int16)\b)", RegexOptions.IgnoreCase);
+            detectedType = isSigned ? ModbusDataType.Int16 : ModbusDataType.UInt16;
+
+            if (!string.IsNullOrEmpty(detectedBits) && string.IsNullOrEmpty(detectedUnit))
+            {
+                detectedType = ModbusDataType.UInt16;
+                detectedScale = "1";
+            }
+            else if (Regex.IsMatch(combined, @"\b0\.001\b|\d+\.\d{3}\b"))
+            {
+                detectedScale = "0.001";
+            }
+            else if (Regex.IsMatch(combined, @"\b0\.01\b|\d+\.\d{2}\b"))
+            {
+                detectedScale = "0.01";
+            }
+            else if (Regex.IsMatch(combined, @"\b0\.1\b|\d+\.\d{1}\b") || detectedUnit is "°C" or "°F")
+            {
+                detectedScale = "0.1";
+            }
+            else
+            {
+                detectedScale = "1";
+            }
+        }
+
+        // 5. Extract Clean Parameter Name vs Description
+        ExtractCleanNameAndDescription(rawLines, remainingText, out string cleanName, out string cleanDesc);
+
+        // Apply all parsed values to Builder form fields
+        BuilderRegArea = detectedArea;
+        BuilderRegAccess = detectedAccess;
+        BuilderRegInputIsOneBased = false;
+        if (addressFound)
+            BuilderRegAddressText = detectedZeroAddr.ToString(CultureInfo.InvariantCulture);
+
+        BuilderRegName = cleanName;
+        BuilderRegId = $"{SanitizeFileName(cleanName.ToLowerInvariant())}_{detectedZeroAddr}";
+        BuilderRegDataType = detectedType;
+        BuilderRegLength = detectedLen;
+        BuilderRegScaleText = detectedScale;
+        BuilderRegOffsetText = "0";
+        BuilderRegUnit = detectedUnit;
+        BuilderRegBitLabelsText = detectedBits;
+        BuilderRegDescription = cleanDesc;
+        SyncQuickFormatFromAdvanced();
+        OnPropertyChanged(nameof(BuilderAddressPreviewText));
+
+        BuilderStatusText = IsEnglish
+            ? $"🪄 Parsed PDF line -> Name: '{BuilderRegName}', Area: {BuilderRegArea} (@{BuilderRegAddressText}), Type: {BuilderRegDataType}, Scale: {BuilderRegScaleText}, Unit: '{BuilderRegUnit}'. Review and click '➕ Add to List'."
+            : $"🪄 PDF satırı çözümlendi -> Ad: '{BuilderRegName}', Bölge: {BuilderRegArea} (@{BuilderRegAddressText}), Tip: {BuilderRegDataType}, Scale: {BuilderRegScaleText}, Birim: '{BuilderRegUnit}'. Kontrol edip '➕ Listeye Ekle' butonuna basın.";
+    }
+
+    private static void ApplyModiconPrefixToAreaAndAccess(char prefix, out ModbusArea area, out RegisterAccess access)
+    {
+        switch (prefix)
+        {
+            case '3':
+                area = ModbusArea.InputRegister;
+                access = RegisterAccess.ReadOnly;
+                break;
+            case '1':
+                area = ModbusArea.DiscreteInput;
+                access = RegisterAccess.ReadOnly;
+                break;
+            case '0':
+                area = ModbusArea.Coil;
+                access = RegisterAccess.ReadWrite;
+                break;
+            default:
+                area = ModbusArea.HoldingRegister;
+                access = RegisterAccess.ReadWrite;
+                break;
+        }
+    }
+
+    private static string DetectUnitFromPdfText(string text)
+    {
+        if (text.Contains('℃') || text.Contains("°C", StringComparison.OrdinalIgnoreCase))
+            return "°C";
+        if (text.Contains('℉') || text.Contains("°F", StringComparison.OrdinalIgnoreCase))
+            return "°F";
+
+        Match mUnit = Regex.Match(text, @"\b(mbar|bar|PSI|MPa|kPa|kHz|Hz|mV|kW|kWh|mA|RPM|rpm|%RH|kg|L/min|L/dk|m3/h|m³/h|ms|sec)\b");
+        if (mUnit.Success)
+            return mUnit.Value;
+
+        if (Regex.IsMatch(text, @"(?<=\d|\s)%(\s|$)"))
+            return "%";
+
+        return string.Empty;
+    }
+
+    private static string ExtractBitLabelsFromPdfText(string text)
+    {
+        MatchCollection matches = Regex.Matches(text, @"\b(?<bit>\d{1,2})\s*[:=]\s*(?<lbl>[A-Za-zÇĞİÖŞÜçğıöşü0-9_/\-]+(?:\s+[A-Za-zÇĞİÖŞÜçğıöşü0-9_/\-]+)?)");
+        if (matches.Count < 2)
+            return string.Empty;
+
+        var list = new List<string>();
+        foreach (Match m in matches)
+        {
+            string b = m.Groups["bit"].Value;
+            string lbl = m.Groups["lbl"].Value.Trim();
+            // Stop at common trailing words
+            lbl = Regex.Replace(lbl, @"\s+(Value|Range|Default|SV|PV|℃|℉).*$", "", RegexOptions.IgnoreCase).Trim();
+            if (!string.IsNullOrEmpty(lbl))
+                list.Add($"{b}:{lbl}");
+        }
+        return list.Count >= 2 ? string.Join(", ", list) : string.Empty;
+    }
+
+    private static void ExtractCleanNameAndDescription(string[] rawLines, string remainingSingleLine, out string cleanName, out string cleanDesc)
+    {
+        // Strip leading address patterns from the first line if multi-line paste was used
+        if (rawLines.Length >= 2)
+        {
+            string firstLine = Regex.Replace(
+                rawLines[0],
+                @"^\s*(?:(?:[0134]\d{4,5}\s*(?:\(\s*(?:0x)?[0-9A-Fa-f]{1,4}h?\s*\))?)|(?:0x[0-9A-Fa-f]{1,4}|[0-9A-Fa-f]{2,4}[hH])|\d{1,5})+\s*",
+                "").Trim();
+
+            if (string.IsNullOrWhiteSpace(firstLine) && rawLines.Length >= 2)
+                firstLine = rawLines[1].Trim();
+
+            cleanName = CleanTrailingMetadataFromTitle(firstLine);
+            cleanDesc = string.Join(" | ", rawLines.Skip(1)).Trim();
+            if (string.IsNullOrWhiteSpace(cleanDesc))
+                cleanDesc = remainingSingleLine;
+            return;
+        }
+
+        // Single-line paste: split concise title from explanatory phrases / range / units
+        string candidate = remainingSingleLine;
+        Match splitMatch = Regex.Match(
+            candidate,
+            @"\s+(?:Value\s+controlled|Current\s+value|Setting\s+range|SV\s+Low\s+Limit|[-\+]?\d+(?:\.\d+)?\s*[~～]\s*[-\+]?\d+|\b0\s*[:=]\s*[A-Za-z]|℃|℉|°C|°F)\b",
+            RegexOptions.IgnoreCase);
+
+        if (splitMatch.Success && splitMatch.Index >= 3)
+        {
+            cleanName = CleanTrailingMetadataFromTitle(candidate[..splitMatch.Index]);
+            cleanDesc = candidate[splitMatch.Index..].Trim();
+        }
+        else
+        {
+            cleanName = CleanTrailingMetadataFromTitle(candidate);
+            cleanDesc = candidate;
+        }
+
+        if (string.IsNullOrWhiteSpace(cleanName))
+            cleanName = "Parameter";
+    }
+
+    private static string CleanTrailingMetadataFromTitle(string title)
+    {
+        string t = Regex.Replace(title, @"\s*(℃/℉|°C/°F|℃|℉|°C|°F|\bR/W\b|\bR/O\b|\bRO\b|\bRW\b)\s*$", "", RegexOptions.IgnoreCase).Trim();
+        if (t.Length > 64)
+            t = t[..64].Trim();
+        return string.IsNullOrWhiteSpace(t) ? title.Trim() : t;
+    }
+
+    private static bool TryParseBuilderAddress(string? text, bool isOneBased, ModbusArea area, out ushort zeroAddr)
+    {
+        zeroAddr = 0;
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+
+        string t = text.Trim();
+
+        // Support "40001(0000)" or "31001 (03E8)" directly in the address box
+        Match parenMatch = Regex.Match(t, @"^(?<mod>\d{5,6})\s*\(\s*(?:0x)?(?<hex>[0-9A-Fa-f]{1,4})h?\s*\)$");
+        if (parenMatch.Success)
+        {
+            if (ushort.TryParse(parenMatch.Groups["hex"].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out zeroAddr))
+                return true;
+            t = parenMatch.Groups["mod"].Value;
+        }
+
+        if (t.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+            return ushort.TryParse(t[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out zeroAddr);
+
+        if (t.EndsWith("h", StringComparison.OrdinalIgnoreCase) &&
+            ushort.TryParse(t[..^1], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out zeroAddr))
+            return true;
+
+        if (!int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out int raw) || raw < 0)
+            return false;
+
+        if (t.Length == 5 && t[0] == '0' && raw >= 1)
+        {
+            zeroAddr = (ushort)(raw - 1);
+            return true;
+        }
+
+        if (isOneBased || raw >= 10001)
+        {
+            zeroAddr = AddressConverter.ToZeroBased(raw, 1, area);
+            return true;
+        }
+
+        if (raw > ushort.MaxValue)
+            return false;
+
+        zeroAddr = (ushort)raw;
+        return true;
+    }
+
+    private void ClearBuilderRegisterForm(ushort nextAddress)
+    {
+        BuilderRegId = string.Empty;
+        BuilderRegName = string.Empty;
+        BuilderRegAddressText = nextAddress.ToString(CultureInfo.InvariantCulture);
+        BuilderRegInputIsOneBased = false;
+        BuilderRegAlarmLowText = string.Empty;
+        BuilderRegAlarmHighText = string.Empty;
+        BuilderRegBitLabelsText = string.Empty;
+        BuilderRegDescription = string.Empty;
+    }
+
+    private static string SanitizeFileName(string input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+            return "custom_profile";
+
+        var sb = new StringBuilder(input.Length);
+        foreach (char c in input.Trim())
+        {
+            if (char.IsLetterOrDigit(c) || c is '-' or '_')
+                sb.Append(c);
+            else if (char.IsWhiteSpace(c) || c is '.' or '/')
+                sb.Append('_');
+        }
+        string res = sb.ToString().Trim('_');
+        return string.IsNullOrWhiteSpace(res) ? "custom_profile" : res;
+    }
+
     private void OnRawFrameCaptured(object? sender, RawFrameRecord frame)
     {
         if (IsSnifferPaused)
@@ -3025,7 +4254,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
                 SqliteLogPath = s.SqliteLogPath;
 
             // 7. Restore Active Tab Index & RS-232 Workspace Settings
-            if (s.SelectedTabIndex is >= 0 and <= 7)
+            if (s.SelectedTabIndex is >= 0 and <= 8)
                 SelectedTabIndex = s.SelectedTabIndex;
 
             IsRs232Workspace = s.IsRs232Workspace;

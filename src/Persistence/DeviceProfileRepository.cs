@@ -59,6 +59,8 @@ public sealed class DeviceProfileRepository : IDeviceProfileRepository
 
     public async Task SaveAsync(DeviceProfile profile, string filePath, CancellationToken cancellationToken = default)
     {
+        NormalizeToZeroBased(profile);
+
         string? dir = Path.GetDirectoryName(filePath);
         if (!string.IsNullOrWhiteSpace(dir))
             Directory.CreateDirectory(dir);
@@ -170,13 +172,18 @@ public sealed class DeviceProfileRepository : IDeviceProfileRepository
 
     private static void NormalizeToZeroBased(DeviceProfile profile)
     {
-        if (profile.Defaults.AddressBase != 1)
-            return;
-
+        bool wasOneBased = profile.Defaults.AddressBase == 1;
         foreach (var reg in profile.Registers)
-            reg.Address = AddressConverter.ToZeroBased(reg.Address, 1, reg.Area);
+        {
+            if (wasOneBased)
+                reg.Address = AddressConverter.ToZeroBased(reg.Address, 1, reg.Area);
 
-        profile.Defaults.AddressBase = 0;
+            reg.FunctionCode = RegisterDefinition.GetEffectiveReadFunctionCode(reg.Area, reg.FunctionCode);
+            reg.WriteFunctionCode = RegisterDefinition.GetEffectiveWriteFunctionCode(reg.Area, reg.WriteFunctionCode, reg.Access, reg.Length);
+        }
+
+        if (wasOneBased)
+            profile.Defaults.AddressBase = 0;
     }
 
     private static DeviceProfile LoadFromCsv(string filePath)
