@@ -16,7 +16,23 @@ public sealed partial class RegisterRowViewModel : ObservableObject
         _writeValueText = string.Empty;
     }
 
+    public event Action<RegisterRowViewModel>? PinnedStateChanged;
+
     public RegisterDefinition Definition { get; }
+    public int OriginalOrder { get; set; }
+    public long LastChangeOrder { get; set; }
+    private bool _hasInitialRead;
+
+    private bool _isPinnedTop;
+    public bool IsPinnedTop
+    {
+        get => _isPinnedTop;
+        set
+        {
+            if (SetProperty(ref _isPinnedTop, value))
+                PinnedStateChanged?.Invoke(this);
+        }
+    }
 
     private bool _isOneBased;
     public bool IsOneBased
@@ -60,7 +76,13 @@ public sealed partial class RegisterRowViewModel : ObservableObject
     private string _rawDisplay = "-";
 
     [ObservableProperty]
+    private string _previousDisplayValue = "-";
+
+    [ObservableProperty]
     private string _displayValue = "-";
+
+    [ObservableProperty]
+    private bool _hasValueChanged;
 
     [ObservableProperty]
     private string _bitSummary = string.Empty;
@@ -84,13 +106,41 @@ public sealed partial class RegisterRowViewModel : ObservableObject
     private bool _isSelectedForTrend;
 
     public ushort[] LastRawRegisters { get; private set; } = Array.Empty<ushort>();
+    public bool? LastRawCoil { get; private set; }
 
-    public void ApplyPollResult(PollResult result)
+    /// <summary>
+    /// Applies a new poll result and returns true if the value changed compared to the previous successful read.
+    /// </summary>
+    public bool ApplyPollResult(PollResult result)
     {
         LastUpdated = result.Timestamp.ToLocalTime().ToString("HH:mm:ss.fff");
         if (result.IsSuccess)
         {
-            LastRawRegisters = result.RawRegisters;
+            bool? incomingCoil = result.RawCoils.Length > 0 ? result.RawCoils[0] : null;
+            bool valueChanged = false;
+            if (_hasInitialRead)
+            {
+                bool displayChanged = !string.Equals(DisplayValue, result.DisplayValue, StringComparison.Ordinal);
+                bool rawChanged = Area is ModbusArea.Coil or ModbusArea.DiscreteInput
+                    ? LastRawCoil != incomingCoil
+                    : !LastRawRegisters.SequenceEqual(result.RawRegisters);
+
+                if (displayChanged || rawChanged)
+                {
+                    PreviousDisplayValue = DisplayValue;
+                    HasValueChanged = true;
+                    valueChanged = true;
+                }
+            }
+            else
+            {
+                _hasInitialRead = true;
+                PreviousDisplayValue = "-";
+                HasValueChanged = false;
+            }
+
+            LastRawRegisters = result.RawRegisters.ToArray();
+            LastRawCoil = incomingCoil;
             RawDisplay = result.RawDisplay;
             DisplayValue = result.DisplayValue;
             BitSummary = result.BitSummary;
@@ -102,12 +152,14 @@ public sealed partial class RegisterRowViewModel : ObservableObject
                 _ => "Normal"
             };
             ErrorMessage = string.Empty;
+            return valueChanged;
         }
         else
         {
             ErrorMessage = result.ErrorMessage ?? "Okuma hatası";
             AlarmState = AlarmState.Normal;
             AlarmText = "Hata";
+            return false;
         }
     }
 }

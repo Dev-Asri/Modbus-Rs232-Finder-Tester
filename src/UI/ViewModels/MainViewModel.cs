@@ -5,6 +5,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -46,6 +47,7 @@ public sealed class PersistentUserSettings
     public bool IsOneBasedAddressing { get; set; }
     public int PollIntervalMs { get; set; } = 1000;
     public bool PollOnlyFilteredRegisters { get; set; } = true;
+    public bool MoveChangedToTop { get; set; }
     public string RegisterSearchText { get; set; } = string.Empty;
     public int RegisterAccessFilterIndex { get; set; }
     public ModbusFunctionCode SelectedManualFunction { get; set; } = ModbusFunctionCode.ReadHoldingRegisters;
@@ -146,6 +148,17 @@ public sealed record ProfileCatalogEntry(
     string ProductCode,
     int RegisterCount,
     string Description)
+{
+    public override string ToString() => DisplayName;
+}
+
+public sealed record BackupCatalogEntry(
+    string FilePath,
+    string BackupName,
+    string DisplayName,
+    DateTimeOffset CreatedAt,
+    int EntryCount,
+    string Source)
 {
     public override string ToString() => DisplayName;
 }
@@ -395,13 +408,24 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
     private CancellationTokenSource? _pollCts;
     private CancellationTokenSource? _scanCts;
     private CancellationTokenSource? _discoveryCts;
+    private CancellationTokenSource? _backupCts;
     private CancellationTokenSource? _rs232AutoBaudCts;
     private CancellationTokenSource? _rs232AutoSendCts;
     private double? _rs232MinNumeric;
     private double? _rs232MaxNumeric;
+    private long _liveValueChangeSequence;
+    private bool _suppressBackupSelectionLoad;
     private DeviceProfile? _activeProfile;
     private string? _matchedProfilePath;
     private readonly List<RawFrameRecord> _allSnifferFrames = new();
+
+    private static readonly JsonSerializerOptions BackupJsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Converters = { new JsonStringEnumConverter() }
+    };
 
     public MainViewModel(
         IDeviceProfileRepository profileRepository,
@@ -454,6 +478,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
         EnsureEmbeddedProfilesExtracted();
         RefreshComPorts();
         RefreshProfileCatalog();
+        RefreshSavedBackups();
         LoadSampleProfileSilently();
         NewBuilderProfile();
         LoadUserSettings();
@@ -562,6 +587,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
     [ObservableProperty] private ushort _maxRegisterGap = 10;
     [ObservableProperty] private bool _isPolling;
     [ObservableProperty] private bool _pollOnlyFilteredRegisters = true;
+    [ObservableProperty] private bool _moveChangedToTop;
     [ObservableProperty] private string _registerSearchText = string.Empty;
     [ObservableProperty] private string _selectedRegisterAccessFilter = "Tümü";
     [ObservableProperty] private int _totalRegisterCount;
@@ -617,13 +643,39 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
     [ObservableProperty] private SunSpecModelBlock? _selectedSunSpecModel;
 
     public IReadOnlyList<ModbusArea> ScanAreas { get; } = Enum.GetValues<ModbusArea>();
+    public ObservableCollection<string> AutoScanAreaScopeOptions { get; } = new()
+    {
+        "Tüm Bölgeler (Holding + Input + Coil + Discrete)",
+        "HoldingRegister (FC 03 — 4xxxx)",
+        "InputRegister (FC 04 — 3xxxx)",
+        "Coil (FC 01 — 0xxxx)",
+        "DiscreteInput (FC 02 — 1xxxx)"
+    };
+
+    [ObservableProperty] private int _selectedAutoScanScopeIndex;
     [ObservableProperty] private ModbusArea _scanArea = ModbusArea.HoldingRegister;
     [ObservableProperty] private int _scanStartAddress;
-    [ObservableProperty] private int _scanEndAddress = 50;
+    [ObservableProperty] private int _scanEndAddress = 100;
+    [ObservableProperty] private bool _scanOnlyActiveAddresses = true;
+    [ObservableProperty] private string _autoScanProfileName = "Keşfedilen Cihaz Profili";
     [ObservableProperty] private bool _isScanning;
     [ObservableProperty] private double _scanProgressPercent;
     [ObservableProperty] private string _scanProgressText = "Tarama bekleniyor.";
+    private readonly List<AddressScanEntry> _allAutoScanEntries = new();
     public ObservableCollection<AddressScanEntry> AutoScanEntries { get; } = new();
+
+    partial void OnScanOnlyActiveAddressesChanged(bool value) => RebuildAutoScanDisplayList();
+
+    private void RebuildAutoScanDisplayList()
+    {
+        AutoScanEntries.Clear();
+        foreach (AddressScanEntry entry in _allAutoScanEntries)
+        {
+            if (ScanOnlyActiveAddresses && entry.Status != AddressScanStatus.Active)
+                continue;
+            AutoScanEntries.Add(entry);
+        }
+    }
 
     [ObservableProperty] private int _selectedTabIndex;
 
@@ -1103,6 +1155,32 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
 
     partial void OnRegisterSearchTextChanged(string value) => RebuildRegisterFilter();
     partial void OnSelectedRegisterAccessFilterChanged(string value) => RebuildRegisterFilter();
+    partial void OnMoveChangedToTopChanged(bool value) => SortFilteredRegisterRows();
+
+    // ==================== BACKUP / RESTORE PROPERTIES ====================
+    public ObservableCollection<BackupRowViewModel> BackupRows { get; } = new();
+    public ObservableCollection<BackupCatalogEntry> SavedBackups { get; } = new();
+
+    [ObservableProperty] private BackupCatalogEntry? _selectedSavedBackup;
+    [ObservableProperty] private string _backupName = $"Cihaz_Yedek_{DateTime.Now:yyyyMMdd_HHmm}";
+    [ObservableProperty] private string _backupNotes = string.Empty;
+    [ObservableProperty] private string _backupSourceSummary = "Henüz veri yüklenmedi.";
+    [ObservableProperty] private string _backupStatusText = "Cihaz Keşfi veya Canlı İzleme'den veri yükleyip yedek alabilir, ya da kayıtlı bir yedek dosyasını seçip cihaza geri yükleyebilirsiniz.";
+    [ObservableProperty] private bool _isBackupRestoreBusy;
+    [ObservableProperty] private double _backupProgressPercent;
+    [ObservableProperty] private int _backupSelectedCount;
+    [ObservableProperty] private int _backupWritableCount;
+    private string _backupCurrentSourceKind = "LiveMonitor";
+    private string _backupCurrentDeviceName = string.Empty;
+    private string _backupCurrentProfileId = string.Empty;
+
+    partial void OnSelectedSavedBackupChanged(BackupCatalogEntry? value)
+    {
+        if (_suppressBackupSelectionLoad || value is null)
+            return;
+
+        _ = LoadBackupFromPathAsync(value.FilePath);
+    }
 
     [RelayCommand]
     private void ClearRegisterFilter()
@@ -1336,7 +1414,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
         bool onlyRo = SelectedRegisterAccessFilter.Contains("(RO)", StringComparison.OrdinalIgnoreCase)
                       || SelectedRegisterAccessFilter.StartsWith("Salt", StringComparison.OrdinalIgnoreCase);
 
-        FilteredRegisterRows.Clear();
+        var matched = new List<RegisterRowViewModel>(RegisterRows.Count);
         foreach (RegisterRowViewModel row in RegisterRows)
         {
             if (onlyRw && !row.CanWrite)
@@ -1363,11 +1441,60 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
                     continue;
             }
 
-            FilteredRegisterRows.Add(row);
+            matched.Add(row);
         }
+
+        RegisterRowViewModel? prevSelected = SelectedRegisterRow;
+        FilteredRegisterRows.Clear();
+        foreach (RegisterRowViewModel row in OrderRegisterRows(matched))
+            FilteredRegisterRows.Add(row);
+
+        if (prevSelected is not null && FilteredRegisterRows.Contains(prevSelected))
+            SelectedRegisterRow = prevSelected;
 
         TotalRegisterCount = RegisterRows.Count;
         FilteredRegisterCount = FilteredRegisterRows.Count;
+    }
+
+    public IReadOnlyList<RegisterRowViewModel> OrderRegisterRows(IEnumerable<RegisterRowViewModel> rows)
+    {
+        if (MoveChangedToTop)
+        {
+            // 1) Pinned ("Üst Sırada") always first (original order)
+            // 2) Non-pinned rows whose value has changed, right below pinned rows (most recently changed first)
+            // 3) Remaining rows in original profile order
+            return rows
+                .OrderBy(r => r.IsPinnedTop ? 0 : (r.LastChangeOrder > 0 ? 1 : 2))
+                .ThenByDescending(r => r.IsPinnedTop ? 0L : r.LastChangeOrder)
+                .ThenBy(r => r.OriginalOrder)
+                .ToList();
+        }
+
+        // Pinned ("Üst Sırada") always first, followed by remaining rows in original order
+        return rows
+            .OrderBy(r => r.IsPinnedTop ? 0 : 1)
+            .ThenBy(r => r.OriginalOrder)
+            .ToList();
+    }
+
+    private void SortFilteredRegisterRows()
+    {
+        if (FilteredRegisterRows.Count <= 1)
+            return;
+
+        IReadOnlyList<RegisterRowViewModel> desired = OrderRegisterRows(FilteredRegisterRows);
+        for (int targetIdx = 0; targetIdx < desired.Count; targetIdx++)
+        {
+            RegisterRowViewModel item = desired[targetIdx];
+            int currentIdx = FilteredRegisterRows.IndexOf(item);
+            if (currentIdx >= 0 && currentIdx != targetIdx)
+                FilteredRegisterRows.Move(currentIdx, targetIdx);
+        }
+    }
+
+    private void OnRegisterRowPinnedStateChanged(RegisterRowViewModel row)
+    {
+        SortFilteredRegisterRows();
     }
 
     partial void OnSimulateAlarmSpikeChanged(bool value)
@@ -1889,7 +2016,13 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
 
         RunOnUi(() =>
         {
-            row.ApplyPollResult(res);
+            bool valueChanged = row.ApplyPollResult(res);
+            if (valueChanged)
+            {
+                row.LastChangeOrder = ++_liveValueChangeSequence;
+                if (MoveChangedToTop)
+                    SortFilteredRegisterRows();
+            }
 
             if (SelectedRegisterRow == row && res.IsSuccess && res.RawRegisters.Length > 0)
                 Inspector = DataDecoder.BuildInspectorSnapshot(res.RawRegisters);
@@ -1998,13 +2131,16 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
         TimeoutMs = Math.Max(100, profile.Defaults.TimeoutMs);
         RetryCount = Math.Max(0, profile.Defaults.RetryCount);
 
+        _liveValueChangeSequence = 0;
         RegisterRows.Clear();
         for (int i = 0; i < profile.Registers.Count; i++)
         {
             var row = new RegisterRowViewModel(profile.Registers[i], IsOneBasedAddressing)
             {
+                OriginalOrder = i,
                 IsSelectedForTrend = i < 2
             };
+            row.PinnedStateChanged += OnRegisterRowPinnedStateChanged;
             RegisterRows.Add(row);
         }
 
@@ -2232,13 +2368,20 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
     }
 
     [RelayCommand]
-    private async Task StartAutoScanAsync()
+    private Task StartAutoScanAsync() => RunAutoScanCoreAsync(includeIndustrialClusters: false);
+
+    [RelayCommand]
+    private Task StartSmartFullAutoScanAsync() => RunAutoScanCoreAsync(includeIndustrialClusters: true);
+
+    private async Task RunAutoScanCoreAsync(bool includeIndustrialClusters)
     {
         if (_transport is null || !IsConnected)
         {
-            ScanProgressText = IsEnglish
-                ? "Please connect to a device first on the '🔌 Connection' tab."
-                : "Lütfen önce '🔌 Bağlantı' sekmesinden cihaza bağlanın.";
+            MessageBox.Show(
+                IsEnglish ? "Please connect to a device first." : "Lütfen önce cihaza bağlanın.",
+                IsEnglish ? "Address Scanner" : "Adres Tarayıcı",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
 
@@ -2246,30 +2389,96 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
             return;
 
         _scanCts = new CancellationTokenSource();
+        CancellationToken ct = _scanCts.Token;
         IsScanning = true;
+        _allAutoScanEntries.Clear();
         AutoScanEntries.Clear();
         ScanProgressPercent = 0;
 
-        ushort start = AddressConverter.ToZeroBased(ScanStartAddress, IsOneBasedAddressing ? 1 : 0, ScanArea);
-        ushort end = AddressConverter.ToZeroBased(ScanEndAddress, IsOneBasedAddressing ? 1 : 0, ScanArea);
-
-        var progress = new Progress<AddressScanProgress>(p =>
+        // Determine which areas to scan
+        IReadOnlyList<ModbusArea> areasToScan = SelectedAutoScanScopeIndex switch
         {
-            ScanProgressPercent = p.Total > 0 ? (double)p.Completed / p.Total * 100.0 : 100.0;
-            ScanProgressText = $"{p.Completed} / {p.Total} tarandı";
-            if (p.LatestEntry is not null)
-                AutoScanEntries.Add(p.LatestEntry);
-        });
+            1 => [ModbusArea.HoldingRegister],
+            2 => [ModbusArea.InputRegister],
+            3 => [ModbusArea.Coil],
+            4 => [ModbusArea.DiscreteInput],
+            _ => [ModbusArea.HoldingRegister, ModbusArea.InputRegister, ModbusArea.Coil, ModbusArea.DiscreteInput]
+        };
+
+        // Build address ranges per area
+        ushort userStart = AddressConverter.ToZeroBased(ScanStartAddress, IsOneBasedAddressing ? 1 : 0, ScanArea);
+        ushort userEnd = AddressConverter.ToZeroBased(ScanEndAddress, IsOneBasedAddressing ? 1 : 0, ScanArea);
+        if (userEnd < userStart)
+            (userStart, userEnd) = (userEnd, userStart);
+
+        var ranges = new List<(ushort Start, ushort End)> { (userStart, userEnd) };
+        if (includeIndustrialClusters)
+        {
+            // Standard industrial register clusters (Autonics 1000, Delta Y 1280/M 2048/D 4096, Schneider 3200 & 8500, Omron/Delta VFD 0x2000 & 0x2100)
+            (ushort S, ushort E)[] clusters =
+            [
+                (0, 120),
+                (1000, 1025),
+                (1280, 1295),
+                (2000, 2060),
+                (3200, 3215),
+                (4096, 4140),
+                (8192, 8200),
+                (8448, 8472),
+                (8500, 8506)
+            ];
+            foreach (var c in clusters)
+                ranges.Add(c);
+        }
+
+        // Deduplicate addresses while preserving order
+        var uniqueAddresses = ranges
+            .SelectMany(r => Enumerable.Range(r.Start, r.End - r.Start + 1).Select(a => (ushort)a))
+            .Distinct()
+            .OrderBy(a => a)
+            .ToArray();
+
+        int totalSteps = areasToScan.Count * uniqueAddresses.Length;
+        int completedSteps = 0;
+        int activeFound = 0;
 
         try
         {
-            await _addressScanner.ScanRangeAsync(_transport, UnitId, ScanArea, start, end, progress, _scanCts.Token);
-            int activeCount = AutoScanEntries.Count(e => e.Status == AddressScanStatus.Active);
-            ScanProgressText = $"Tamamlandı: {activeCount} aktif adres, {AutoScanEntries.Count - activeCount} boş/hata.";
+            foreach (ModbusArea area in areasToScan)
+            {
+                foreach (ushort addr in uniqueAddresses)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    IReadOnlyList<AddressScanEntry> single = await _addressScanner.ScanRangeAsync(_transport, UnitId, area, addr, addr, null, ct);
+                    completedSteps++;
+
+                    if (single.Count > 0)
+                    {
+                        AddressScanEntry entry = single[0];
+                        _allAutoScanEntries.Add(entry);
+                        if (entry.Status == AddressScanStatus.Active)
+                            activeFound++;
+
+                        if (!ScanOnlyActiveAddresses || entry.Status == AddressScanStatus.Active)
+                            AutoScanEntries.Add(entry);
+                    }
+
+                    ScanProgressPercent = totalSteps > 0 ? (double)completedSteps / totalSteps * 100.0 : 100.0;
+                    ScanProgressText = IsEnglish
+                        ? $"Scanning {area} @{addr} ({completedSteps}/{totalSteps}) — Active found: {activeFound}"
+                        : $"Taranıyor: {area} @{addr} ({completedSteps}/{totalSteps}) — Cevap alınan aktif: {activeFound}";
+                }
+            }
+
+            ScanProgressText = IsEnglish
+                ? $"✓ Completed: {activeFound} responding (active) registers found out of {totalSteps} scanned."
+                : $"✓ Tamamlandı: Taranan {totalSteps} adresten {activeFound} adet cevap alınan (aktif) register bulundu.";
         }
         catch (OperationCanceledException)
         {
-            ScanProgressText = "Tarama iptal edildi.";
+            ScanProgressText = IsEnglish
+                ? $"Scan stopped. Active registers found so far: {activeFound}"
+                : $"Tarama durduruldu. Şimdiye kadar bulunan aktif kayıt: {activeFound}";
         }
         finally
         {
@@ -2280,10 +2489,822 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
     }
 
     [RelayCommand]
-    private void CancelAutoScan() => _scanCts?.Cancel();
+    private async Task CreateProfileFromAutoScanAsync()
+    {
+        List<AddressScanEntry> activeEntries = _allAutoScanEntries
+            .Where(e => e.Status == AddressScanStatus.Active)
+            .ToList();
+
+        if (activeEntries.Count == 0)
+        {
+            MessageBox.Show(
+                IsEnglish
+                    ? "No active (responding) registers found yet. Please run a scan first."
+                    : "Henüz cevap alınan (aktif) bir register bulunamadı. Lütfen önce taramayı başlatın.",
+                IsEnglish ? "Auto Profile Generator" : "Otomatik Ön Profil Oluşturucu",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        string profileTitle = string.IsNullOrWhiteSpace(AutoScanProfileName)
+            ? (IsEnglish ? $"Discovered Device (ID {UnitId})" : $"Keşfedilen Cihaz (ID {UnitId})")
+            : AutoScanProfileName.Trim();
+
+        string profileId = SanitizeFileName(profileTitle.ToLowerInvariant());
+        if (string.IsNullOrWhiteSpace(profileId) || profileId == "custom_profile")
+            profileId = $"discovered_device_id{UnitId}";
+
+        var regs = new List<RegisterDefinition>(activeEntries.Count);
+        foreach (AddressScanEntry entry in activeEntries)
+        {
+            bool isBitArea = entry.Area is ModbusArea.Coil or ModbusArea.DiscreteInput;
+            bool isWritable = entry.Area is ModbusArea.HoldingRegister or ModbusArea.Coil;
+            byte rFc = RegisterDefinition.GetEffectiveReadFunctionCode(entry.Area);
+            byte? wFc = RegisterDefinition.GetEffectiveWriteFunctionCode(
+                entry.Area,
+                null,
+                isWritable ? RegisterAccess.ReadWrite : RegisterAccess.ReadOnly,
+                1);
+
+            string areaTag = entry.Area switch
+            {
+                ModbusArea.HoldingRegister => "hr",
+                ModbusArea.InputRegister => "ir",
+                ModbusArea.Coil => "coil",
+                ModbusArea.DiscreteInput => "di",
+                _ => "reg"
+            };
+
+            string areaLabel = entry.Area switch
+            {
+                ModbusArea.HoldingRegister => "Holding Reg",
+                ModbusArea.InputRegister => "Input Reg",
+                ModbusArea.Coil => "Coil",
+                ModbusArea.DiscreteInput => "Discrete In",
+                _ => "Reg"
+            };
+
+            string modicon = RegisterDefinition.FormatModiconAddress(entry.Area, entry.Address);
+            string hmi = RegisterDefinition.FormatHmiMonitouchAddress(entry.Area, entry.Address);
+
+            regs.Add(new RegisterDefinition
+            {
+                Id = $"{areaTag}_{entry.Address}",
+                Name = $"{areaLabel} {entry.Address} ({modicon} / 0x{entry.Address:X4})",
+                Area = entry.Area,
+                FunctionCode = rFc,
+                WriteFunctionCode = wFc,
+                Address = entry.Address,
+                Length = 1,
+                DataType = isBitArea ? ModbusDataType.Bool : ModbusDataType.Int16,
+                ByteOrder = ByteOrder.ABCD,
+                Scale = 1.0,
+                Offset = 0.0,
+                Unit = string.Empty,
+                Access = isWritable ? RegisterAccess.ReadWrite : RegisterAccess.ReadOnly,
+                Description = IsEnglish
+                    ? $"Discovered active register ({hmi} / {modicon}) | Initial value: {entry.Detail}"
+                    : $"Keşif taramasında cevap alınan aktif kayıt ({hmi} / {modicon}) | İlk okunan değer: {entry.Detail}"
+            });
+        }
+
+        var profile = new DeviceProfile
+        {
+            SchemaVersion = "1.0",
+            ProfileId = profileId,
+            DeviceInfo = new DeviceInfoMetadata
+            {
+                Name = profileTitle,
+                VendorName = IsEnglish ? "Auto-Discovered" : "Otomatik Keşif",
+                ProductCode = $"ID-{UnitId}",
+                Revision = "1.0",
+                Description = IsEnglish
+                    ? $"Auto-generated preliminary profile from {regs.Count} responding registers on {SelectedConnectionSummaryText} (Slave ID={UnitId})."
+                    : $"{SelectedConnectionSummaryText} (Slave ID={UnitId}) üzerinden cevap alınan {regs.Count} adet aktif register taranarak otomatik oluşturulan ön profil.",
+                AutoMatchFc43 = false
+            },
+            Defaults = new ProfileDefaults
+            {
+                AddressBase = 0,
+                ByteOrder = ByteOrder.ABCD,
+                PollIntervalMs = 1000,
+                TimeoutMs = TimeoutMs,
+                RetryCount = RetryCount
+            },
+            Notes = IsEnglish
+                ? $"Preliminary profile created on {DateTime.Now:yyyy-MM-dd HH:mm}. You can edit names, units, and scaling in the '🛠️ Profile Builder' tab."
+                : $"{DateTime.Now:yyyy-MM-dd HH:mm} tarihinde otomatik adres taramasıyla oluşturuldu. '🛠️ Profil Oluşturucu' sekmesinden parametre adlarını, birimlerini ve ölçeklerini (Scale) düzenleyebilirsiniz.",
+            Registers = regs
+        };
+
+        try
+        {
+            string profilesDir = Path.Combine(AppRootDirectory, "profiles");
+            Directory.CreateDirectory(profilesDir);
+            string fileName = profileId.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? profileId : $"{profileId}.json";
+            string fullPath = Path.Combine(profilesDir, fileName);
+
+            await _profileRepository.SaveAsync(profile, fullPath);
+
+            string workspaceProfilesDir = Path.GetFullPath(Path.Combine(AppRootDirectory, "..", "..", "..", "..", "profiles"));
+            if (Directory.Exists(workspaceProfilesDir) && !workspaceProfilesDir.Equals(profilesDir, StringComparison.OrdinalIgnoreCase))
+            {
+                try { await _profileRepository.SaveAsync(profile, Path.Combine(workspaceProfilesDir, fileName)); } catch { }
+            }
+
+            _activeProfileFilePath = fullPath;
+            ApplyProfile(profile);
+            RefreshProfileCatalog();
+            LoadActiveProfileToBuilder();
+            SaveUserSettings();
+
+            ScanProgressText = IsEnglish
+                ? $"✓ Preliminary profile '{profileTitle}' ({regs.Count} registers) saved to '{fullPath}' and loaded into Live Monitor & Profile Builder!"
+                : $"✓ '{profileTitle}' ön profili ({regs.Count} aktif kayıt) '{fullPath}' olarak kaydedildi; Canlı İzleme ve Profil Oluşturucu'ya yüklendi!";
+            AddSystemLog(ScanProgressText);
+        }
+        catch (Exception ex)
+        {
+            ScanProgressText = $"Ön profil kaydetme hatası: {ex.Message}";
+            MessageBox.Show(ex.Message, IsEnglish ? "Profile Save Error" : "Profil Kaydetme Hatası", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
 
     [RelayCommand]
-    private void OpenAutoDeviceDiscovery() => SelectedTabIndex = 2;
+    private void CancelAutoScan() => _scanCts?.Cancel();
+
+    // ==================== DEVICE BACKUP / RESTORE COMMANDS ====================
+    private string BackupsDirectory => Path.Combine(AppRootDirectory, "backups");
+
+    [RelayCommand]
+    private void OpenBackupFromAutoScan()
+    {
+        LoadAutoScanToBackup();
+        IsRs232Workspace = false;
+        SelectedTabIndex = 8; // TabBackupRestore
+    }
+
+    [RelayCommand]
+    private void OpenBackupFromLiveMonitor()
+    {
+        LoadLiveMonitorToBackup();
+        IsRs232Workspace = false;
+        SelectedTabIndex = 8; // TabBackupRestore
+    }
+
+    [RelayCommand]
+    private void LoadAutoScanToBackup()
+    {
+        List<AddressScanEntry> activeEntries = _allAutoScanEntries
+            .Where(e => e.Status == AddressScanStatus.Active)
+            .ToList();
+
+        if (activeEntries.Count == 0)
+        {
+            BackupStatusText = IsEnglish
+                ? "No active registers found in Discovery Auto-Scan yet. Run a scan on the Discovery tab first."
+                : "Cihaz Keşfi taramasında henüz cevap alınan (aktif) bir kayıt yok. Önce Cihaz Keşfi sekmesinde tarama yapın.";
+            return;
+        }
+
+        string baseName = string.IsNullOrWhiteSpace(AutoScanProfileName)
+            ? $"Kesif_ID{UnitId}"
+            : AutoScanProfileName.Trim();
+
+        BackupName = $"{baseName}_{DateTime.Now:yyyyMMdd_HHmm}";
+        BackupNotes = IsEnglish
+            ? $"Captured from Discovery Auto-Scan ({SelectedConnectionSummaryText}, Slave ID={UnitId})"
+            : $"Cihaz Keşfi adres taramasından alındı ({SelectedConnectionSummaryText}, Slave ID={UnitId})";
+        _backupCurrentSourceKind = "AutoScan";
+        _backupCurrentDeviceName = baseName;
+        _backupCurrentProfileId = SanitizeFileName(baseName.ToLowerInvariant());
+
+        ClearAndPopulateBackupRows(activeEntries.Select(entry =>
+        {
+            bool isBit = entry.Area is ModbusArea.Coil or ModbusArea.DiscreteInput;
+            bool isWritable = entry.Area is ModbusArea.HoldingRegister or ModbusArea.Coil;
+            byte rFc = RegisterDefinition.GetEffectiveReadFunctionCode(entry.Area);
+            byte? wFc = RegisterDefinition.GetEffectiveWriteFunctionCode(
+                entry.Area,
+                null,
+                isWritable ? RegisterAccess.ReadWrite : RegisterAccess.ReadOnly,
+                1);
+
+            string areaLabel = entry.Area switch
+            {
+                ModbusArea.HoldingRegister => "Holding Reg",
+                ModbusArea.InputRegister => "Input Reg",
+                ModbusArea.Coil => "Coil",
+                ModbusArea.DiscreteInput => "Discrete In",
+                _ => "Reg"
+            };
+            string areaTag = entry.Area switch
+            {
+                ModbusArea.HoldingRegister => "hr",
+                ModbusArea.InputRegister => "ir",
+                ModbusArea.Coil => "coil",
+                ModbusArea.DiscreteInput => "di",
+                _ => "reg"
+            };
+
+            ushort[] rawRegs = !isBit && entry.RawRegister.HasValue ? [entry.RawRegister.Value] : Array.Empty<ushort>();
+            bool? rawCoil = isBit ? entry.RawCoil : null;
+            string dispVal = isBit
+                ? (entry.RawCoil == true ? "1 (ON)" : "0 (OFF)")
+                : (entry.RawRegister.HasValue ? entry.RawRegister.Value.ToString(CultureInfo.InvariantCulture) : "-");
+            string hexVal = isBit
+                ? (entry.RawCoil == true ? "0x01" : "0x00")
+                : (entry.RawRegister.HasValue ? $"0x{entry.RawRegister.Value:X4}" : "-");
+
+            return new BackupRowViewModel
+            {
+                Id = $"{areaTag}_{entry.Address}",
+                Name = $"{areaLabel} {entry.Address} ({RegisterDefinition.FormatModiconAddress(entry.Area, entry.Address)})",
+                Area = entry.Area,
+                FunctionCode = rFc,
+                WriteFunctionCode = wFc,
+                Address = entry.Address,
+                Length = 1,
+                DataType = isBit ? ModbusDataType.Bool : ModbusDataType.UInt16,
+                ByteOrder = ByteOrder.ABCD,
+                Scale = 1.0,
+                Offset = 0.0,
+                Unit = string.Empty,
+                Access = isWritable ? RegisterAccess.ReadWrite : RegisterAccess.ReadOnly,
+                RawRegisters = rawRegs,
+                RawCoil = rawCoil,
+                DisplayValue = dispVal,
+                RawHexDisplay = hexVal,
+                IsSelected = true,
+                RestoreStatus = IsEnglish ? "Ready for Backup" : "Yedeklemeye Hazır"
+            };
+        }));
+
+        BackupSourceSummary = IsEnglish
+            ? $"Source: Discovery Auto-Scan ({BackupRows.Count} active registers, {BackupWritableCount} writable)"
+            : $"Kaynak: Cihaz Keşfi Taraması ({BackupRows.Count} aktif kayıt, {BackupWritableCount} yazılabilir)";
+        BackupStatusText = IsEnglish
+            ? $"✓ Loaded {BackupRows.Count} scanned registers. Enter a backup name and click '💾 Backup Selected' or '💾 Backup All'."
+            : $"✓ Taramada bulunan {BackupRows.Count} aktif kayıt yüklendi. Yedek adı verip '💾 Seçilenleri Yedekle' veya '💾 Tümünü Yedekle' butonuna tıklayın.";
+    }
+
+    [RelayCommand]
+    private void LoadLiveMonitorToBackup()
+    {
+        if (RegisterRows.Count == 0)
+        {
+            BackupStatusText = IsEnglish
+                ? "No registers loaded in Live Monitor."
+                : "Canlı İzleme ekranında yüklü parametre bulunamadı.";
+            return;
+        }
+
+        string baseName = string.IsNullOrWhiteSpace(ActiveProfileName)
+            ? $"Canli_ID{UnitId}"
+            : ActiveProfileName.Trim();
+
+        BackupName = $"{SanitizeFileName(baseName)}_{DateTime.Now:yyyyMMdd_HHmm}";
+        BackupNotes = IsEnglish
+            ? $"Captured from Live Monitor ({ActiveProfileName}, {SelectedConnectionSummaryText}, Slave ID={UnitId})"
+            : $"Canlı İzleme ekranından alındı ({ActiveProfileName}, {SelectedConnectionSummaryText}, Slave ID={UnitId})";
+        _backupCurrentSourceKind = "LiveMonitor";
+        _backupCurrentDeviceName = ActiveProfileName;
+        _backupCurrentProfileId = _activeProfile?.ProfileId ?? SanitizeFileName(baseName.ToLowerInvariant());
+
+        ClearAndPopulateBackupRows(RegisterRows.Select(r => new BackupRowViewModel
+        {
+            Id = r.Id,
+            Name = r.Name,
+            Area = r.Area,
+            FunctionCode = RegisterDefinition.GetEffectiveReadFunctionCode(r.Area, r.Definition.FunctionCode),
+            WriteFunctionCode = RegisterDefinition.GetEffectiveWriteFunctionCode(r.Area, r.Definition.WriteFunctionCode, r.Definition.Access, r.Definition.Length),
+            Address = r.ZeroBasedAddress,
+            Length = Math.Max((ushort)1, r.Definition.Length),
+            DataType = r.DataType,
+            ByteOrder = r.ByteOrder,
+            Scale = r.Scale,
+            Offset = r.Offset,
+            Unit = r.Unit,
+            Access = r.Definition.Access,
+            RawRegisters = r.LastRawRegisters.ToArray(),
+            RawCoil = r.LastRawCoil,
+            DisplayValue = r.DisplayValue,
+            RawHexDisplay = r.RawDisplay,
+            IsSelected = r.CanWrite,
+            RestoreStatus = r.LastRawRegisters.Length > 0 || r.LastRawCoil.HasValue
+                ? (IsEnglish ? "Value Captured" : "Değer Alındı")
+                : (IsEnglish ? "Not Read Yet (Click 'Read Live')" : "Henüz Okunmadı ('Cihazdan Oku' tıklayın)")
+        }));
+
+        int capturedCount = BackupRows.Count(r => r.HasCapturedValue);
+        BackupSourceSummary = IsEnglish
+            ? $"Source: Live Monitor — {ActiveProfileName} ({BackupRows.Count} rows, {capturedCount} with values, {BackupWritableCount} writable)"
+            : $"Kaynak: Canlı İzleme — {ActiveProfileName} ({BackupRows.Count} kayıt, {capturedCount} değer okunmuş, {BackupWritableCount} yazılabilir)";
+        BackupStatusText = capturedCount == 0
+            ? (IsEnglish
+                ? "Loaded Live Monitor map. Click '🔄 Read Live Values from Device' before saving backup so current device values are captured."
+                : "Canlı İzleme listesi yüklendi. Güncel değerleri yakalamak için yedeklemeden önce '🔄 Bağlı Cihazdan Güncel Değerleri Oku' butonuna basın.")
+            : (IsEnglish
+                ? $"✓ Loaded {BackupRows.Count} Live Monitor registers ({capturedCount} values ready). Select rows and click Backup."
+                : $"✓ Canlı İzleme'den {BackupRows.Count} kayıt yüklendi ({capturedCount} değer hazır). İstediğiniz satırları seçip yedekleyebilirsiniz.");
+    }
+
+    [RelayCommand]
+    private async Task ReadLiveValuesForBackupAsync()
+    {
+        if (_transport is null || !IsConnected)
+        {
+            MessageBox.Show(
+                IsEnglish ? "Please connect to the device first on the Connection tab." : "Lütfen önce '🔌 Bağlantı' sekmesinden cihaza bağlanın.",
+                IsEnglish ? "Backup / Restore" : "Yedekle / Geri Yükle",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        if (BackupRows.Count == 0)
+            LoadLiveMonitorToBackup();
+
+        if (BackupRows.Count == 0 || IsBackupRestoreBusy)
+            return;
+
+        _backupCts = new CancellationTokenSource();
+        CancellationToken ct = _backupCts.Token;
+        IsBackupRestoreBusy = true;
+        BackupProgressPercent = 0;
+
+        int total = BackupRows.Count;
+        int ok = 0;
+        int fail = 0;
+
+        try
+        {
+            for (int i = 0; i < total; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                BackupRowViewModel row = BackupRows[i];
+                try
+                {
+                    if (row.Area is ModbusArea.Coil or ModbusArea.DiscreteInput)
+                    {
+                        bool[] bits = row.Area == ModbusArea.Coil
+                            ? await _transport.ReadCoilsAsync(UnitId, row.Address, 1, ct).ConfigureAwait(false)
+                            : await _transport.ReadDiscreteInputsAsync(UnitId, row.Address, 1, ct).ConfigureAwait(false);
+                        bool val = bits.Length > 0 && bits[0];
+                        RunOnUi(() =>
+                        {
+                            row.RawCoil = val;
+                            row.RawRegisters = Array.Empty<ushort>();
+                            row.DisplayValue = val ? "1 (ON)" : "0 (OFF)";
+                            row.RawHexDisplay = val ? "0x01" : "0x00";
+                            row.RestoreStatus = IsEnglish ? "✓ Read OK" : "✓ Okundu";
+                        });
+                    }
+                    else
+                    {
+                        ushort len = Math.Max((ushort)1, row.Length);
+                        ushort[] regs = row.Area == ModbusArea.InputRegister
+                            ? await _transport.ReadInputRegistersAsync(UnitId, row.Address, len, ct).ConfigureAwait(false)
+                            : await _transport.ReadHoldingRegistersAsync(UnitId, row.Address, len, ct).ConfigureAwait(false);
+
+                        var tempDef = new RegisterDefinition
+                        {
+                            Id = row.Id,
+                            Name = row.Name,
+                            Area = row.Area,
+                            FunctionCode = row.FunctionCode,
+                            Address = row.Address,
+                            Length = len,
+                            DataType = row.DataType,
+                            ByteOrder = row.ByteOrder,
+                            Scale = row.Scale,
+                            Offset = row.Offset,
+                            Unit = row.Unit,
+                            Access = row.Access
+                        };
+                        PollResult decoded = DataDecoder.DecodeRegister(tempDef, regs);
+
+                        RunOnUi(() =>
+                        {
+                            row.RawRegisters = regs.ToArray();
+                            row.RawCoil = null;
+                            row.DisplayValue = decoded.IsSuccess ? decoded.DisplayValue : string.Join(" ", regs);
+                            row.RawHexDisplay = string.Join(" ", regs.Select(r => $"0x{r:X4}"));
+                            row.RestoreStatus = IsEnglish ? "✓ Read OK" : "✓ Okundu";
+                        });
+                    }
+                    ok++;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    fail++;
+                    RunOnUi(() => row.RestoreStatus = $"✕ {ex.Message}");
+                }
+
+                int done = i + 1;
+                RunOnUi(() =>
+                {
+                    BackupProgressPercent = total > 0 ? (double)done / total * 100.0 : 100.0;
+                    BackupStatusText = IsEnglish
+                        ? $"Reading live values ({done}/{total}) — OK: {ok}, Failed: {fail}"
+                        : $"Cihazdan güncel değerler okunuyor ({done}/{total}) — Başarılı: {ok}, Hata: {fail}";
+                });
+            }
+
+            RunOnUi(() =>
+            {
+                BackupStatusText = IsEnglish
+                    ? $"✓ Live read complete: {ok} registers read successfully, {fail} errors. Ready to save backup!"
+                    : $"✓ Güncel değerler okundu: {ok} başarılı, {fail} hata. Şimdi yedek alabilirsiniz!";
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            RunOnUi(() => BackupStatusText = IsEnglish ? "Live read cancelled." : "Okuma işlemi iptal edildi.");
+        }
+        finally
+        {
+            RunOnUi(() => IsBackupRestoreBusy = false);
+            _backupCts?.Dispose();
+            _backupCts = null;
+        }
+    }
+
+    [RelayCommand]
+    private void SelectAllBackupRows()
+    {
+        foreach (BackupRowViewModel r in BackupRows)
+            r.IsSelected = true;
+        UpdateBackupSelectionCounts();
+    }
+
+    [RelayCommand]
+    private void UnselectAllBackupRows()
+    {
+        foreach (BackupRowViewModel r in BackupRows)
+            r.IsSelected = false;
+        UpdateBackupSelectionCounts();
+    }
+
+    [RelayCommand]
+    private void SelectWritableBackupRows()
+    {
+        foreach (BackupRowViewModel r in BackupRows)
+            r.IsSelected = r.CanWrite;
+        UpdateBackupSelectionCounts();
+    }
+
+    [RelayCommand]
+    private Task SaveSelectedBackupAsync() => SaveBackupToLibraryAsync(selectedOnly: true);
+
+    [RelayCommand]
+    private Task SaveAllBackupAsync() => SaveBackupToLibraryAsync(selectedOnly: false);
+
+    private async Task SaveBackupToLibraryAsync(bool selectedOnly)
+    {
+        if (!TryBuildBackupFile(selectedOnly, out DeviceBackupFile? backup, out string error))
+        {
+            BackupStatusText = error;
+            MessageBox.Show(error, IsEnglish ? "Backup Validation" : "Yedekleme Uyarısı", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(BackupsDirectory);
+            string safeName = SanitizeFileName(backup!.BackupName);
+            string fileName = safeName.EndsWith(".backup.json", StringComparison.OrdinalIgnoreCase)
+                ? safeName
+                : $"{safeName}.backup.json";
+            string fullPath = Path.Combine(BackupsDirectory, fileName);
+
+            string json = JsonSerializer.Serialize(backup, BackupJsonOptions);
+            await File.WriteAllTextAsync(fullPath, json, Encoding.UTF8);
+
+            RefreshSavedBackups();
+            _suppressBackupSelectionLoad = true;
+            try
+            {
+                SelectedSavedBackup = SavedBackups.FirstOrDefault(b => b.FilePath.Equals(fullPath, StringComparison.OrdinalIgnoreCase));
+            }
+            finally
+            {
+                _suppressBackupSelectionLoad = false;
+            }
+
+            BackupStatusText = IsEnglish
+                ? $"✓ Backup '{backup.BackupName}' saved ({backup.Entries.Count} items) -> {fullPath}"
+                : $"✓ '{backup.BackupName}' yedeği kaydedildi ({backup.Entries.Count} kayıt) -> {fullPath}";
+            AddSystemLog(BackupStatusText);
+        }
+        catch (Exception ex)
+        {
+            BackupStatusText = $"Yedek kaydetme hatası: {ex.Message}";
+            MessageBox.Show(ex.Message, IsEnglish ? "Backup Error" : "Yedekleme Hatası", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    public async Task SaveBackupToCustomPathAsync(string filePath, bool selectedOnly)
+    {
+        if (!TryBuildBackupFile(selectedOnly, out DeviceBackupFile? backup, out string error))
+        {
+            BackupStatusText = error;
+            MessageBox.Show(error, IsEnglish ? "Backup Validation" : "Yedekleme Uyarısı", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        string? dir = Path.GetDirectoryName(filePath);
+        if (!string.IsNullOrWhiteSpace(dir))
+            Directory.CreateDirectory(dir);
+
+        string json = JsonSerializer.Serialize(backup!, BackupJsonOptions);
+        await File.WriteAllTextAsync(filePath, json, Encoding.UTF8);
+        RefreshSavedBackups();
+
+        BackupStatusText = IsEnglish
+            ? $"✓ Backup '{backup!.BackupName}' exported ({backup.Entries.Count} items) -> {filePath}"
+            : $"✓ '{backup!.BackupName}' yedeği dışa aktarıldı ({backup.Entries.Count} kayıt) -> {filePath}";
+        AddSystemLog(BackupStatusText);
+    }
+
+    private bool TryBuildBackupFile(bool selectedOnly, out DeviceBackupFile? backup, out string error)
+    {
+        backup = null;
+        error = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(BackupName))
+        {
+            error = IsEnglish ? "Please enter a Backup Name." : "Lütfen bir Yedek Adı (Backup Name) girin.";
+            return false;
+        }
+
+        List<BackupRowViewModel> targetRows = selectedOnly
+            ? BackupRows.Where(r => r.IsSelected).ToList()
+            : BackupRows.ToList();
+
+        if (targetRows.Count == 0)
+        {
+            error = selectedOnly
+                ? (IsEnglish ? "No rows selected for backup. Check at least one row or click 'Backup All'." : "Yedeklemek için seçili satır yok. En az bir satır işaretleyin veya 'Tümünü Yedekle' butonunu kullanın.")
+                : (IsEnglish ? "Backup list is empty. Load registers from Discovery Auto-Scan or Live Monitor first." : "Yedek listesi boş. Önce Cihaz Keşfi veya Canlı İzleme'den verileri yükleyin.");
+            return false;
+        }
+
+        backup = new DeviceBackupFile
+        {
+            SchemaVersion = "1.0",
+            BackupName = BackupName.Trim(),
+            CreatedAt = DateTimeOffset.Now,
+            DeviceName = string.IsNullOrWhiteSpace(_backupCurrentDeviceName) ? ActiveProfileName : _backupCurrentDeviceName,
+            ProfileId = _backupCurrentProfileId,
+            Source = _backupCurrentSourceKind,
+            UnitId = UnitId,
+            ConnectionSummary = SelectedConnectionSummaryText,
+            Notes = BackupNotes?.Trim() ?? string.Empty,
+            Entries = targetRows.Select(r => r.ToRecord()).ToList()
+        };
+
+        return true;
+    }
+
+    [RelayCommand]
+    private void RefreshSavedBackups()
+    {
+        _suppressBackupSelectionLoad = true;
+        try
+        {
+            string? prevPath = SelectedSavedBackup?.FilePath;
+            SavedBackups.Clear();
+
+            if (!Directory.Exists(BackupsDirectory))
+                return;
+
+            var entries = new List<BackupCatalogEntry>();
+            foreach (string file in Directory.EnumerateFiles(BackupsDirectory, "*.json"))
+            {
+                try
+                {
+                    string json = File.ReadAllText(file, Encoding.UTF8);
+                    DeviceBackupFile? b = JsonSerializer.Deserialize<DeviceBackupFile>(json, BackupJsonOptions);
+                    if (b is null || b.Entries is null)
+                        continue;
+
+                    string name = string.IsNullOrWhiteSpace(b.BackupName) ? Path.GetFileNameWithoutExtension(file) : b.BackupName;
+                    string display = $"{name} ({b.Entries.Count} Reg • {b.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm})";
+                    entries.Add(new BackupCatalogEntry(file, name, display, b.CreatedAt, b.Entries.Count, b.Source));
+                }
+                catch
+                {
+                }
+            }
+
+            foreach (BackupCatalogEntry entry in entries.OrderByDescending(e => e.CreatedAt))
+                SavedBackups.Add(entry);
+
+            if (!string.IsNullOrWhiteSpace(prevPath))
+                SelectedSavedBackup = SavedBackups.FirstOrDefault(e => e.FilePath.Equals(prevPath, StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            _suppressBackupSelectionLoad = false;
+        }
+    }
+
+    public async Task LoadBackupFromPathAsync(string filePath)
+    {
+        try
+        {
+            string json = await File.ReadAllTextAsync(filePath, Encoding.UTF8);
+            DeviceBackupFile? backup = JsonSerializer.Deserialize<DeviceBackupFile>(json, BackupJsonOptions);
+            if (backup is null || backup.Entries.Count == 0)
+            {
+                BackupStatusText = IsEnglish ? "Invalid or empty backup file." : "Geçersiz veya boş yedek dosyası.";
+                return;
+            }
+
+            RunOnUi(() =>
+            {
+                BackupName = backup.BackupName;
+                BackupNotes = backup.Notes;
+                _backupCurrentSourceKind = backup.Source;
+                _backupCurrentDeviceName = backup.DeviceName;
+                _backupCurrentProfileId = backup.ProfileId;
+
+                ClearAndPopulateBackupRows(backup.Entries.Select(BackupRowViewModel.FromRecord));
+
+                BackupSourceSummary = IsEnglish
+                    ? $"Loaded Backup File: {backup.BackupName} ({backup.CreatedAt.ToLocalTime():yyyy-MM-dd HH:mm} • {backup.Entries.Count} items, {BackupWritableCount} writable)"
+                    : $"Yüklü Yedek Dosyası: {backup.BackupName} ({backup.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm} • {backup.Entries.Count} kayıt, {BackupWritableCount} yazılabilir)";
+                BackupStatusText = IsEnglish
+                    ? $"✓ Loaded '{backup.BackupName}'. Check/uncheck registers to choose what to restore, then click '⚡ Restore Selected to Device'."
+                    : $"✓ '{backup.BackupName}' yedeği yüklendi. Cihaza yüklemek istediğiniz satırları seçip '⚡ Seçilenleri Cihaza Yükle (Restore)' butonuna tıklayın.";
+            });
+            AddSystemLog($"Yedek dosyası yüklendi: {filePath} ({backup.Entries.Count} kayıt)");
+        }
+        catch (Exception ex)
+        {
+            BackupStatusText = $"Yedek yükleme hatası: {ex.Message}";
+            MessageBox.Show(ex.Message, IsEnglish ? "Backup Load Error" : "Yedek Açma Hatası", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    [RelayCommand]
+    private Task RestoreSelectedToDeviceAsync() => RestoreBackupCoreAsync(selectedOnly: true);
+
+    [RelayCommand]
+    private Task RestoreAllWritableToDeviceAsync() => RestoreBackupCoreAsync(selectedOnly: false);
+
+    private async Task RestoreBackupCoreAsync(bool selectedOnly)
+    {
+        if (_transport is null || !IsConnected)
+        {
+            MessageBox.Show(
+                IsEnglish ? "Please connect to the target device first on the Connection tab." : "Lütfen önce '🔌 Bağlantı' sekmesinden hedef cihaza bağlanın.",
+                IsEnglish ? "Restore to Device" : "Cihaza Geri Yükle (Restore)",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        if (IsBackupRestoreBusy)
+            return;
+
+        List<BackupRowViewModel> candidates = selectedOnly
+            ? BackupRows.Where(r => r.IsSelected).ToList()
+            : BackupRows.ToList();
+
+        List<BackupRowViewModel> writableTargets = candidates
+            .Where(r => r.CanWrite && r.HasCapturedValue)
+            .ToList();
+
+        if (writableTargets.Count == 0)
+        {
+            MessageBox.Show(
+                IsEnglish
+                    ? "No writable registers with valid backup values were selected to restore."
+                    : "Cihaza yazılacak geçerli değere sahip yazılabilir (R/W) kayıt bulunamadı. Lütfen yazılabilir satırları işaretleyin ve değerlerin dolu olduğundan emin olun.",
+                IsEnglish ? "Restore Warning" : "Restore Uyarısı",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        string confirmMsg = IsEnglish
+            ? $"You are about to write {writableTargets.Count} register(s) from '{BackupName}' to the connected device (Unit ID = {UnitId}, {SelectedConnectionSummaryText}).\n\nDo you want to proceed?"
+            : $"'{BackupName}' yedeğinden toplam {writableTargets.Count} adet yazılabilir (Holding/Coil) parametre bağlı cihaza (Slave ID = {UnitId}, {SelectedConnectionSummaryText}) YAZILACAKTIR.\n\nDevam etmek istiyor musunuz?";
+
+        if (MessageBox.Show(confirmMsg, IsEnglish ? "Confirm Device Restore" : "Cihaza Geri Yükleme Onayı", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        _backupCts = new CancellationTokenSource();
+        CancellationToken ct = _backupCts.Token;
+        IsBackupRestoreBusy = true;
+        BackupProgressPercent = 0;
+
+        int total = candidates.Count;
+        int written = 0;
+        int skipped = 0;
+        int failed = 0;
+
+        try
+        {
+            for (int i = 0; i < total; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                BackupRowViewModel row = candidates[i];
+
+                if (!row.CanWrite)
+                {
+                    skipped++;
+                    RunOnUi(() => row.RestoreStatus = IsEnglish ? "⏭ Skipped (Read-Only)" : "⏭ Atlandı (Salt Okunur)");
+                }
+                else if (!row.HasCapturedValue)
+                {
+                    skipped++;
+                    RunOnUi(() => row.RestoreStatus = IsEnglish ? "⏭ Skipped (No Value)" : "⏭ Atlandı (Değer Yok)");
+                }
+                else
+                {
+                    try
+                    {
+                        await WriteBackupRowAsync(_transport, UnitId, row, ct).ConfigureAwait(false);
+                        written++;
+                        RunOnUi(() => row.RestoreStatus = IsEnglish ? "✓ Restored" : "✓ Cihaza Yüklendi");
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        failed++;
+                        RunOnUi(() => row.RestoreStatus = $"✕ {ex.Message}");
+                    }
+                }
+
+                int done = i + 1;
+                RunOnUi(() =>
+                {
+                    BackupProgressPercent = total > 0 ? (double)done / total * 100.0 : 100.0;
+                    BackupStatusText = IsEnglish
+                        ? $"Restoring ({done}/{total}) — Written: {written}, Skipped: {skipped}, Failed: {failed}"
+                        : $"Cihaza yükleniyor ({done}/{total}) — Yazılan: {written}, Atlanan: {skipped}, Hata: {failed}";
+                });
+            }
+
+            string summary = IsEnglish
+                ? $"✓ Restore finished: {written} written, {skipped} skipped (RO/empty), {failed} failed."
+                : $"✓ Geri yükleme tamamlandı: {written} parametre cihaza yüklendi, {skipped} atlandı (RO/boş), {failed} hata.";
+            RunOnUi(() => BackupStatusText = summary);
+            AddSystemLog(summary);
+        }
+        catch (OperationCanceledException)
+        {
+            RunOnUi(() => BackupStatusText = IsEnglish
+                ? $"Restore stopped. Written so far: {written}, Failed: {failed}"
+                : $"Geri yükleme durduruldu. Şimdiye kadar yazılan: {written}, Hata: {failed}");
+        }
+        finally
+        {
+            RunOnUi(() => IsBackupRestoreBusy = false);
+            _backupCts?.Dispose();
+            _backupCts = null;
+        }
+    }
+
+    public static async Task WriteBackupRowAsync(IModbusTransport transport, byte unitId, BackupRowViewModel row, CancellationToken ct)
+    {
+        if (row.Area == ModbusArea.Coil)
+        {
+            await transport.WriteSingleCoilAsync(unitId, row.Address, row.RawCoil == true, ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (row.RawRegisters.Length == 1 && row.WriteFunctionCode != 16)
+            await transport.WriteSingleRegisterAsync(unitId, row.Address, row.RawRegisters[0], ct).ConfigureAwait(false);
+        else
+            await transport.WriteMultipleRegistersAsync(unitId, row.Address, row.RawRegisters, ct).ConfigureAwait(false);
+    }
+
+    [RelayCommand]
+    private void CancelBackupRestore() => _backupCts?.Cancel();
+
+    private void ClearAndPopulateBackupRows(IEnumerable<BackupRowViewModel> rows)
+    {
+        BackupRows.Clear();
+        foreach (BackupRowViewModel row in rows)
+        {
+            row.SelectionChanged += _ => UpdateBackupSelectionCounts();
+            BackupRows.Add(row);
+        }
+        UpdateBackupSelectionCounts();
+    }
+
+    private void UpdateBackupSelectionCounts()
+    {
+        BackupSelectedCount = BackupRows.Count(r => r.IsSelected);
+        BackupWritableCount = BackupRows.Count(r => r.CanWrite);
+    }
+
+    [RelayCommand]
+    private void OpenAutoDeviceDiscovery() => SelectedTabIndex = 1;
 
     [RelayCommand]
     private void SelectAllBauds()
@@ -2538,7 +3559,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
         RetryCount = o.RetryCount;
         AutoReconnect = o.AutoReconnect;
 
-        SelectedTabIndex = 1;
+        SelectedTabIndex = 2; // TabLiveMonitor
         await ConnectAsync();
     }
 
@@ -3017,7 +4038,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
     private void OpenProfileBuilderTab()
     {
         IsRs232Workspace = false;
-        SelectedTabIndex = 7;
+        SelectedTabIndex = 4;
     }
 
     [RelayCommand]
@@ -3878,6 +4899,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
         nameof(IsOneBasedAddressing),
         nameof(PollIntervalMs),
         nameof(PollOnlyFilteredRegisters),
+        nameof(MoveChangedToTop),
         nameof(RegisterSearchText),
         nameof(SelectedRegisterAccessFilter),
         nameof(SelectedManualFunction),
@@ -4001,6 +5023,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
                 IsOneBasedAddressing = IsOneBasedAddressing,
                 PollIntervalMs = PollIntervalMs,
                 PollOnlyFilteredRegisters = PollOnlyFilteredRegisters,
+                MoveChangedToTop = MoveChangedToTop,
                 RegisterSearchText = RegisterSearchText,
                 RegisterAccessFilterIndex = Math.Max(0, RegisterAccessFilterOptions.IndexOf(SelectedRegisterAccessFilter)),
                 SelectedManualFunction = SelectedManualFunction,
@@ -4170,6 +5193,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
             if (s.PollIntervalMs >= 100)
                 PollIntervalMs = s.PollIntervalMs;
             PollOnlyFilteredRegisters = s.PollOnlyFilteredRegisters;
+            MoveChangedToTop = s.MoveChangedToTop;
             RegisterSearchText = s.RegisterSearchText ?? string.Empty;
             if (s.RegisterAccessFilterIndex >= 0 && s.RegisterAccessFilterIndex < RegisterAccessFilterOptions.Count)
                 SelectedRegisterAccessFilter = RegisterAccessFilterOptions[s.RegisterAccessFilterIndex];
@@ -4254,7 +5278,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
                 SqliteLogPath = s.SqliteLogPath;
 
             // 7. Restore Active Tab Index & RS-232 Workspace Settings
-            if (s.SelectedTabIndex is >= 0 and <= 8)
+            if (s.SelectedTabIndex is >= 0 and <= 9)
                 SelectedTabIndex = s.SelectedTabIndex;
 
             IsRs232Workspace = s.IsRs232Workspace;
@@ -4331,6 +5355,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
         StopRs232AutoSendLoop();
         try { _scanCts?.Cancel(); } catch { }
         try { _discoveryCts?.Cancel(); } catch { }
+        try { _backupCts?.Cancel(); } catch { }
         try { _rs232AutoBaudCts?.Cancel(); } catch { }
         try { _rs232Service.Dispose(); } catch { }
 
@@ -4355,6 +5380,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable, 
         StopRs232AutoSendLoop();
         try { _scanCts?.Cancel(); } catch { }
         try { _discoveryCts?.Cancel(); } catch { }
+        try { _backupCts?.Cancel(); } catch { }
         try { _rs232AutoBaudCts?.Cancel(); } catch { }
         try { _rs232Service.Dispose(); } catch { }
         _dataLogger.Dispose();

@@ -10,40 +10,42 @@ public partial class HelpWindow : Window
     public event Action<string>? LanguageChanged;
 
     private const string AddressGuideClipboardTr =
-@"MODBUS ADRES YORUMLAMA VE ENDIANNESS (BAYT SIRASI) ÖZET REHBERİ
-==============================================================
-1. MODICON 1-TABANLI -> 0-TABANLI PROTOKOL ADRESİ DÖNÜŞÜMÜ:
-   - Coil (Çıkış Biti, R/W)     : 00001..09999 -> FC 01 / 05 / 15 -> Protokol Adresi = Adres - 1     (Örn: 00001 -> 0)
-   - Discrete Input (Giriş, RO) : 10001..19999 -> FC 02           -> Protokol Adresi = Adres - 10001 (Örn: 10001 -> 0)
-   - Input Register (16-Bit RO) : 30001..39999 -> FC 04           -> Protokol Adresi = Adres - 30001 (Örn: 30001 -> 0, 31001 -> 1000)
-   - Holding Register (16-Bit)  : 40001..49999 -> FC 03 / 06 / 16 -> Protokol Adresi = Adres - 40001 (Örn: 40001 -> 0, 40101 -> 100)
+@"MODBUS PLC / HMI ADRES DÖNÜŞÜM VE ENDIANNESS ÖZET REHBERİ
+=========================================================
+1. PLC (SCHNEIDER / CODESYS 0-TABANLI OFFSET + FC) vs HMI (FUJI MONITOUCH) vs MODICON:
+   - Coil (Çıkış Biti, R/W)     : PLC Offset=150 (0x0096) | FC: x01 / x05 | Monitouch: 0-00151 | Modicon: 00151
+   - Discrete Input (Giriş, RO) : PLC Offset=150 (0x0096) | FC: x02 (RO)  | Monitouch: 1-00151 | Modicon: 10151
+   - Input Register (16-Bit RO) : PLC Offset=1000(0x03E8) | FC: x04 (RO)  | Monitouch: 3-01001 | Modicon: 31001
+   - Holding Register (16-Bit)  : PLC Offset=150 (0x0096) | FC: x03 / x06 | Monitouch: 4-00151 | Modicon: 40151
+   - 32-Bit Holding (2 Reg)     : PLC Offset=150 (0x0096) | FC: x03 / x16 | Monitouch: 4-00151 | Modicon: 40151
 
 2. HEXADECIMAL (0xXXXX / XXXXh) ADRESLER:
-   - Kılavuzda Hex verilen adresler (örn. Omron 0x2000, Autonics 0x03E8) doğrudan 0-tabanlı protokol adresidir (40001 çıkarılmaz!).
-   - Örnek: 0x2000 = 8192 (0-tabanlı), 0x2103 = 8451 (0-tabanlı), 0x03E8 = 1000 (0-tabanlı).
+   - Kılavuzda Hex verilen adresler (örn. Omron 0x2000, Autonics 0x03E8, Delta 0x1000) doğrudan 0-tabanlı Offset'tir (40001 çıkarılmaz!).
+   - Örnek: 0x2000 = 8192 (0-tabanlı), 0x1000 = 4096 (0-tabanlı), 0x03E8 = 1000 (0-tabanlı).
 
 3. 32-BİT BAYT / KELİME SIRALAMASI (ENDIANNESS - 2 REGISTER: Reg[N], Reg[N+1]):
-   - ABCD (Big-Endian / Standart) : Reg[N] = Üst Kelime (HI), Reg[N+1] = Alt Kelime (LO) -> 65536 * Reg[N] + Reg[N+1]
-   - CDAB (Word-Swapped)          : Reg[N] = Alt Kelime (LO), Reg[N+1] = Üst Kelime (HI) -> 65536 * Reg[N+1] + Reg[N]
+   - ABCD (Big-Endian / Standart) : Reg[N] = Üst Kelime (HI), Reg[N+1] = Alt Kelime (LO) (Siemens, Omron, Autonics, STAUFF, Laumas, ABB)
+   - CDAB (Word-Swapped)          : Reg[N] = Alt Kelime (LO), Reg[N+1] = Üst Kelime (HI) (Carel uChiller, Delta DVP, Fatek, Schneider)
    - BADC (Byte-Swapped)          : Her 16-bit kelimenin içindeki üst ve alt baytlar yer değiştirir
    - DCBA (Little-Endian)         : Tam ters bayt sırası";
 
     private const string AddressGuideClipboardEn =
-@"MODBUS ADDRESS INTERPRETATION & ENDIANNESS QUICK REFERENCE
-==========================================================
-1. MODICON 1-BASED -> 0-BASED WIRE ADDRESS CONVERSION:
-   - Coil (Output Bit, R/W)     : 00001..09999 -> FC 01 / 05 / 15 -> Wire Address = Address - 1     (e.g. 00001 -> 0)
-   - Discrete Input (Bit, RO)   : 10001..19999 -> FC 02           -> Wire Address = Address - 10001 (e.g. 10001 -> 0)
-   - Input Register (16-Bit RO) : 30001..39999 -> FC 04           -> Wire Address = Address - 30001 (e.g. 30001 -> 0, 31001 -> 1000)
-   - Holding Register (16-Bit)  : 40001..49999 -> FC 03 / 06 / 16 -> Wire Address = Address - 40001 (e.g. 40001 -> 0, 40101 -> 100)
+@"MODBUS PLC / HMI ADDRESS CONVERSION & ENDIANNESS QUICK REFERENCE
+================================================================
+1. PLC (SCHNEIDER / CODESYS 0-BASED OFFSET + FC) vs HMI (FUJI MONITOUCH) vs MODICON:
+   - Coil (Output Bit, R/W)     : PLC Offset=150 (0x0096) | FC: x01 / x05 | Monitouch: 0-00151 | Modicon: 00151
+   - Discrete Input (Bit, RO)   : PLC Offset=150 (0x0096) | FC: x02 (RO)  | Monitouch: 1-00151 | Modicon: 10151
+   - Input Register (16-Bit RO) : PLC Offset=1000(0x03E8) | FC: x04 (RO)  | Monitouch: 3-01001 | Modicon: 31001
+   - Holding Register (16-Bit)  : PLC Offset=150 (0x0096) | FC: x03 / x06 | Monitouch: 4-00151 | Modicon: 40151
+   - 32-Bit Holding (2 Regs)    : PLC Offset=150 (0x0096) | FC: x03 / x16 | Monitouch: 4-00151 | Modicon: 40151
 
 2. HEXADECIMAL (0xXXXX / XXXXh) ADDRESSES:
-   - Hex addresses in manuals (e.g. Omron 0x2000, Autonics 0x03E8) are already 0-based wire addresses (do NOT subtract 40001!).
-   - Example: 0x2000 = 8192 (0-based), 0x2103 = 8451 (0-based), 0x03E8 = 1000 (0-based).
+   - Hex addresses in manuals (e.g. Omron 0x2000, Autonics 0x03E8, Delta 0x1000) are direct 0-based wire Offsets (do NOT subtract 40001!).
+   - Example: 0x2000 = 8192 (0-based), 0x1000 = 4096 (0-based), 0x03E8 = 1000 (0-based).
 
 3. 32-BIT BYTE / WORD ORDER (ENDIANNESS - 2 REGISTERS: Reg[N], Reg[N+1]):
-   - ABCD (Big-Endian / Standard) : Reg[N] = High Word (HI), Reg[N+1] = Low Word (LO) -> 65536 * Reg[N] + Reg[N+1]
-   - CDAB (Word-Swapped)          : Reg[N] = Low Word (LO), Reg[N+1] = High Word (HI) -> 65536 * Reg[N+1] + Reg[N]
+   - ABCD (Big-Endian / Standard) : Reg[N] = High Word (HI), Reg[N+1] = Low Word (LO) (Siemens, Omron, Autonics, STAUFF, Laumas, ABB)
+   - CDAB (Word-Swapped)          : Reg[N] = Low Word (LO), Reg[N+1] = High Word (HI) (Carel uChiller, Delta DVP, Fatek, Schneider)
    - BADC (Byte-Swapped)          : High and low bytes swapped within each 16-bit word
    - DCBA (Little-Endian)         : Fully reversed byte order";
 
@@ -80,8 +82,8 @@ public partial class HelpWindow : Window
         if (TxtHeaderSubtitle != null)
         {
             TxtHeaderSubtitle.Text = isEn
-                ? "RS-485/Modbus (0-Based/40001, Hex, Endianness ABCD/CDAB) & RS-232 (DB9 Pinout, Null-Modem, DTR/RTS, Loopback, Auto-Baud) • asriakdeniz@gmail.com - www.asriakdeniz.com"
-                : "RS-485/Modbus (0-Tabanlı/40001, Hex, Endianness ABCD/CDAB) & RS-232 (DB9 Pinleri, Null-Modem, DTR/RTS, Loopback, Oto-Baud) • asriakdeniz@gmail.com - www.asriakdeniz.com";
+                ? "All 10 Modbus Tabs, 20 Industrial Profiles, Smart PDF-Parse Profile Builder, Backup/Restore, PLC/HMI Addresses & RS-232 Mode • asriakdeniz@gmail.com"
+                : "Tüm 10 Modbus Sekmesi, 20 Hazır Profil, Akıllı PDF-Parse Profil Oluşturucu, Backup/Restore, PLC/HMI Adresleri ve RS-232 Modu • asriakdeniz@gmail.com";
         }
 
         if (TxtFooterInfo != null)

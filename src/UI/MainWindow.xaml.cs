@@ -294,6 +294,41 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void SaveBackupSelectedAs_Click(object sender, RoutedEventArgs e)
+    {
+        bool isEn = string.Equals(_currentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+        string suggested = string.IsNullOrWhiteSpace(_viewModel.BackupName)
+            ? $"device_backup_{DateTime.Now:yyyyMMdd_HHmm}.backup.json"
+            : $"{_viewModel.BackupName.Trim()}.backup.json";
+
+        var dialog = new SaveFileDialog
+        {
+            Title = isEn ? "Save Device Backup File As" : "Cihaz Yedek Dosyasını Farklı Kaydet",
+            Filter = isEn ? "Backup JSON (*.json)|*.json" : "Yedek Dosyası JSON (*.json)|*.json",
+            FileName = suggested
+        };
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            await _viewModel.SaveBackupToCustomPathAsync(dialog.FileName, selectedOnly: true);
+        }
+    }
+
+    private async void OpenBackupFile_Click(object sender, RoutedEventArgs e)
+    {
+        bool isEn = string.Equals(_currentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+        var dialog = new OpenFileDialog
+        {
+            Title = isEn ? "Open Device Backup File for Restore" : "Geri Yüklemek İçin Yedek Dosyası Seç",
+            Filter = isEn ? "Backup JSON (*.json)|*.json" : "Yedek Dosyası JSON (*.json)|*.json"
+        };
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            await _viewModel.LoadBackupFromPathAsync(dialog.FileName);
+        }
+    }
+
     private void OpenImportWizard_Click(object sender, RoutedEventArgs e)
     {
         var wizard = new ImportWizardWindow(_viewModel.CreateImportWizardViewModel())
@@ -659,8 +694,42 @@ public partial class MainWindow : Window
         if (TabTrendLog != null) TabTrendLog.Header = isEn ? "📈 Trend & Data Logging" : "📈 Trend ve Veri Kaydı";
         if (TabAlarmsLogs != null) TabAlarmsLogs.Header = isEn ? "🔔 Alarms & System Log" : "🔔 Alarmlar ve Günlük";
         if (TabProfileBuilder != null) TabProfileBuilder.Header = isEn ? "🛠️ Profile Builder" : "🛠️ Profil Oluşturucu";
+        if (TabBackupRestore != null) TabBackupRestore.Header = isEn ? "💾 Backup / Restore" : "💾 Backup / Restore";
         if (TabThemeLangHelp != null) TabThemeLangHelp.Header = isEn ? "🎨 Theme-Lang-Help" : "🎨 Tema-Dil-Yardım";
-        if (BtnGoProfileBuilder != null) BtnGoProfileBuilder.Content = isEn ? "🛠️ Create Profile" : "🛠️ Manuel Profil Oluştur";
+        if (BtnGoProfileBuilder != null) BtnGoProfileBuilder.Content = isEn ? "🛠️ Create Profile" : "🛠️ Profil Oluştur";
+        if (BtnLiveBackupRestore != null) BtnLiveBackupRestore.Content = isEn ? "💾 Backup / Restore" : "💾 Backup / Restore";
+        if (BtnDiscoveryBackup != null) BtnDiscoveryBackup.Content = isEn ? "💾 Backup / Restore" : "💾 Backup (Yedekle / Geri Yükle)";
+
+        // Tab 8: Backup / Restore
+        if (LblBackupSrcTitle != null) LblBackupSrcTitle.Text = isEn ? "📥 1. Load Data Source for Backup" : "📥 1. Yedeklenecek Veri Kaynağını Yükle";
+        if (BtnBackupLoadLive != null) BtnBackupLoadLive.Content = isEn ? "📊 From Live Monitor" : "📊 Canlı İzlemeden Al";
+        if (BtnBackupLoadScan != null) BtnBackupLoadScan.Content = isEn ? "🧭 From Discovery Scan" : "🧭 Cihaz Keşfinden Al";
+        if (BtnBackupReadLive != null) BtnBackupReadLive.Content = isEn ? "🔄 Read Live Values from Device" : "🔄 Bağlı Cihazdan Güncel Değerleri Oku";
+        if (LblBackupSaveTitle != null) LblBackupSaveTitle.Text = isEn ? "💾 2. Save Device Backup" : "💾 2. Cihaz Yedeğini Kaydet (Backup)";
+        if (LblBackupName != null) LblBackupName.Text = isEn ? "Backup Name *:" : "Yedek Adı *:";
+        if (LblBackupNotes != null) LblBackupNotes.Text = isEn ? "Notes:" : "Açıklama:";
+        if (BtnSaveSelectedBackup != null) BtnSaveSelectedBackup.Content = isEn ? "💾 Backup Selected" : "💾 Seçilenleri Yedekle";
+        if (BtnSaveAllBackup != null) BtnSaveAllBackup.Content = isEn ? "💾 Backup All" : "💾 Tümünü Yedekle";
+        if (BtnSaveBackupAs != null) BtnSaveBackupAs.Content = isEn ? "📂 Save Backup As (.json)" : "📂 Farklı Klasöre Kaydet (.backup.json)";
+        if (LblBackupRestoreTitle != null) LblBackupRestoreTitle.Text = isEn ? "⚡ 3. Restore Backup to Device" : "⚡ 3. Yedeği Cihaza Geri Yükle (Restore)";
+        if (LblSavedBackups != null) LblSavedBackups.Text = isEn ? "Saved Backups (backups\\):" : "Kayıtlı Yedek Dosyaları (backups\\):";
+        if (BtnOpenBackupFile != null) BtnOpenBackupFile.Content = isEn ? "📂 Browse Backup File (.json)" : "📂 Bilgisayardan Yedek Dosyası Seç (.json)";
+        if (BtnRestoreSelected != null) BtnRestoreSelected.Content = isEn ? "⚡ Restore Selected to Device" : "⚡ Seçilenleri Cihaza Yükle (Restore)";
+        if (BtnRestoreAllWritable != null) BtnRestoreAllWritable.Content = isEn ? "⚡ Restore All Writable Registers" : "⚡ Tüm Yazılabilir Alanları Cihaza Yükle";
+        if (BtnCancelBackupRestore != null) BtnCancelBackupRestore.Content = isEn ? "⏹ Stop Operation" : "⏹ İşlemi Durdur";
+        if (BtnBackupSelAll != null) BtnBackupSelAll.Content = isEn ? "☑ Select All" : "☑ Tümünü Seç";
+        if (BtnBackupSelNone != null) BtnBackupSelNone.Content = isEn ? "☐ Unselect All" : "☐ Seçimi Kaldır";
+        if (BtnBackupSelWritable != null) BtnBackupSelWritable.Content = isEn ? "✏️ Writable Only (R/W)" : "✏️ Sadece Yazılabilirler (R/W)";
+        if (RunBackupSelLabel != null) RunBackupSelLabel.Text = isEn ? "Selected: " : "Seçili: ";
+        if (ColBakSel != null) ColBakSel.Header = isEn ? "Sel" : "Seç";
+        if (ColBakName != null) ColBakName.Header = isEn ? "Parameter Name" : "Parametre Adı";
+        if (ColBakArea != null) ColBakArea.Header = isEn ? "Area" : "Bölge";
+        if (ColBakFc != null) ColBakFc.Header = isEn ? "FC (R/W)" : "FC (Oku/Yaz)";
+        if (ColBakAccess != null) ColBakAccess.Header = isEn ? "Access" : "Erişim";
+        if (ColBakVal != null) ColBakVal.Header = isEn ? "Backup Value" : "Yedek Değer";
+        if (ColBakUnit != null) ColBakUnit.Header = isEn ? "Unit" : "Birim";
+        if (ColBakRaw != null) ColBakRaw.Header = isEn ? "Raw (Hex)" : "Ham (Hex)";
+        if (ColBakStatus != null) ColBakStatus.Header = isEn ? "Status / Restore Result" : "Durum / Restore Sonucu";
 
         // Tab 7: Manual Profile Builder
         if (LblBuilderMetaTitle != null) LblBuilderMetaTitle.Text = isEn ? "📋 1. Device & Profile Info" : "📋 1. Cihaz ve Profil Bilgisi";
@@ -756,12 +825,14 @@ public partial class MainWindow : Window
 
         if (LblSearchReg != null) LblSearchReg.Text = isEn ? "🔍 Search:" : "🔍 Ara:";
         if (ChkPollOnlyFiltered != null) ChkPollOnlyFiltered.Content = isEn ? "Poll Filtered Only" : "Sadece Filtreyi Oku";
+        if (ChkMoveChangedToTop != null) ChkMoveChangedToTop.Content = isEn ? "🔼 Move Changed to Top" : "🔼 Değişenleri Üste Taşı";
         if (LblManualOp != null) LblManualOp.Text = isEn ? "Single Op:" : "Tekil İşlem:";
         if (LblManualAddr != null) LblManualAddr.Text = isEn ? "Addr:" : "Adr:";
         if (LblManualCount != null) LblManualCount.Text = isEn ? "Qty:" : "Adet:";
         if (LblManualVal != null) LblManualVal.Text = isEn ? "Val:" : "Değer:";
         if (BtnManualExec != null) BtnManualExec.Content = isEn ? "Execute" : "Çalıştır";
 
+        if (ColRegPinTop != null) ColRegPinTop.Header = isEn ? "Pin Top" : "Üst Sırada";
         if (ColRegName != null) ColRegName.Header = isEn ? "Parameter Name" : "Parametre Adı";
         if (ColRegFc != null) ColRegFc.Header = isEn ? "FC (R/W)" : "FC (Oku/Yaz)";
         if (ColRegAddr != null) ColRegAddr.Header = isEn ? "Offset (0-Base)" : "Offset (0-Baz)";
@@ -769,6 +840,7 @@ public partial class MainWindow : Window
         if (ColRegModicon != null) ColRegModicon.Header = isEn ? "Modicon (1-Base)" : "Modicon (1-Baz)";
         if (ColRegType != null) ColRegType.Header = isEn ? "Type" : "Tip";
         if (ColRegAccess != null) ColRegAccess.Header = isEn ? "Access" : "Erişim";
+        if (ColRegPrevVal != null) ColRegPrevVal.Header = isEn ? "Prev Value" : "Eski Değeri";
         if (ColRegVal != null) ColRegVal.Header = isEn ? "Value" : "Değer";
         if (ColRegUnit != null) ColRegUnit.Header = isEn ? "Unit" : "Birim";
         if (ColRegWrite != null) ColRegWrite.Header = isEn ? "Write Value" : "Değer Yaz";
@@ -830,14 +902,19 @@ public partial class MainWindow : Window
             : "Solar PV İnverter ve SunSpec uyumlu Enerji Analizörlerinde 40000/50000/0 adresindeki 'SunS' model zincirini çözer:";
         if (LblSunSpecBase != null) LblSunSpecBase.Text = isEn ? "Base Addr:" : "Taban Adres:";
         if (BtnScanSunSpec != null) BtnScanSunSpec.Content = isEn ? "Scan SunSpec" : "SunSpec Tara";
-        if (LblAutoScanTitle != null) LblAutoScanTitle.Text = isEn ? "Register Address Scanner (Auto-Scan)" : "Register Adres Tarayıcı (Auto-Scan)";
+        if (LblAutoScanTitle != null) LblAutoScanTitle.Text = isEn ? "🚀 Auto Address Scanner & Preliminary Profile Builder" : "🚀 Otomatik Adres Tarayıcı & Ön Profil Oluşturucu";
         if (LblScanStart != null) LblScanStart.Text = isEn ? "From:" : "Baş:";
         if (LblScanEnd != null) LblScanEnd.Text = isEn ? "To:" : "Bit:";
-        if (BtnStartAutoScan != null) BtnStartAutoScan.Content = isEn ? "▶ Scan" : "▶ Tara";
+        if (BtnStartAutoScan != null) BtnStartAutoScan.Content = isEn ? "▶ Scan Range" : "▶ Aralığı Tara";
+        if (BtnStartSmartFullScan != null) BtnStartSmartFullScan.Content = isEn ? "⚡ Scan All Common Addresses" : "⚡ Tüm Yaygın Adresleri Tara";
         if (BtnCancelAutoScan != null) BtnCancelAutoScan.Content = isEn ? "⏹ Stop" : "⏹ Durdur";
-        if (ColScanAddr != null) ColScanAddr.Header = isEn ? "Address" : "Adres";
+        if (ChkScanOnlyActive != null) ChkScanOnlyActive.Content = isEn ? "List responding (active) only" : "Sadece cevap alınanları listele";
+        if (LblAutoScanProfName != null) LblAutoScanProfName.Text = isEn ? "Profile Name:" : "Ön Profil Adı:";
+        if (BtnCreateAutoScanProfile != null) BtnCreateAutoScanProfile.Content = isEn ? "💾 Create & Save Preliminary Profile" : "💾 Cevap Alınanlardan Ön Profil Oluştur & Kaydet";
+        if (ColScanArea != null) ColScanArea.Header = isEn ? "Area" : "Bölge";
+        if (ColScanAddr != null) ColScanAddr.Header = isEn ? "Offset (0-Base)" : "Offset (0-Baz)";
         if (ColScanStatus != null) ColScanStatus.Header = isEn ? "Status" : "Durum";
-        if (ColScanDetail != null) ColScanDetail.Header = isEn ? "Detail / Value" : "Detay / Değer";
+        if (ColScanDetail != null) ColScanDetail.Header = isEn ? "HMI / Modicon & Read Value" : "HMI / Modicon & Okunan Değer";
 
         // Tab 4: Hex Sniffer
         if (LblSnifferDir != null) LblSnifferDir.Text = isEn ? "Direction:" : "Yön:";
@@ -885,48 +962,102 @@ public partial class MainWindow : Window
         if (TxtHelpGuideBody != null)
         {
             TxtHelpGuideBody.Text = isEn
-                ? "1. INTERPRETING MODBUS ADDRESSES (MODICON 1-BASED vs 0-BASED PROTOCOL vs HEX):\n" +
-                  "   • On the wire (inside the Modbus PDU), addresses are ALWAYS 0-based (0x0000..0xFFFF / 0..65535).\n" +
-                  "   • Coils (Output Bits, R/W)     : Modicon 00001..09999 -> FC 01 / 05 / 15 -> Wire Address = Address - 1     (e.g. 00001 -> 0)\n" +
-                  "   • Discrete Inputs (RO Bits)    : Modicon 10001..19999 -> FC 02           -> Wire Address = Address - 10001 (e.g. 10001 -> 0)\n" +
-                  "   • Input Registers (16-Bit RO)  : Modicon 30001..39999 -> FC 04           -> Wire Address = Address - 30001 (e.g. 30001 -> 0, 31001 -> 1000)\n" +
-                  "   • Holding Registers (16-Bit)   : Modicon 40001..49999 -> FC 03 / 06 / 16 -> Wire Address = Address - 40001 (e.g. 40001 -> 0, 40101 -> 100)\n" +
-                  "   • Hexadecimal Addresses (0xXXXX): Hex addresses in manuals (e.g. Omron 0x2000, Autonics 0x03E8) are already 0-based (do NOT subtract 40001!).\n\n" +
-                  "2. 32-BIT BYTE / WORD ORDER (ENDIANNESS ACROSS 2 REGISTERS: Reg[N] & Reg[N+1]):\n" +
-                  "   • ABCD (Big-Endian / Standard) : Reg[N] = High Word (HI), Reg[N+1] = Low Word (LO) -> 65536 * Reg[N] + Reg[N+1] (Omron, STAUFF, Siemens, Autonics)\n" +
-                  "   • CDAB (Word-Swapped)          : Reg[N] = Low Word (LO), Reg[N+1] = High Word (HI) -> 65536 * Reg[N+1] + Reg[N] (Carel uChiller, Schneider)\n" +
-                  "   • BADC / DCBA                  : Byte-swapped / Little-Endian modes (decode all 13 formats simultaneously in '🔬 Multi-Type Live Inspector').\n\n" +
-                  "3. RS-232 / SERIAL TEST WORKSPACE (TOP-LEFT '🖥️ RS-232 / SERIAL' ORANGE MODE):\n" +
-                  "   • Isolated Dual Workspace      : Switch between '🟢 ⚡ RS-485 / MODBUS' (Blue) and '🟢 🖥️ RS-232 / SERIAL' (Orange) in the top bar without mixing connections.\n" +
-                  "   • DB9 Pinout & Null-Modem      : Pin 2=RXD (In), Pin 3=TXD (Out), Pin 5=GND, Pin 4=DTR (+12V Out), Pin 7=RTS (+12V Out), Pin 6=DSR (In), Pin 8=CTS (In), Pin 1=CD (In). For PC <-> Scale/PLC (DTE-to-DTE), use a Null-Modem cable (cross Pin 2 <-> Pin 3, straight Pin 5 <-> Pin 5).\n" +
-                  "   • Hardware Pin Control & LEDs  : Toggle DTR/RTS (+12V) live for port-powered converters; monitor CTS, DSR, CD input pins via real-time LEDs.\n" +
-                  "   • Loopback Hardware Tester     : Short DB9 Pin 2 (RXD) & Pin 3 (TXD) together and run '🔄 Loopback Test' to verify USB-RS232 converters and cables.\n" +
-                  "   • Free Terminal & Value Extract: Start ('▶ Start' Green) / Stop ('⏹ Stop' Red) live streaming, send ASCII or HEX commands with CR/LF/STX-ETX and auto checksums (CRC-16, LRC, XOR BCC, Sum8), and auto-extract numeric measurements (e.g. '24.50 kg') directly to the Trend Chart.\n" +
-                  "   • RS-232 Auto-Baud Finder      : Select 'All (Try Passive Listening First, Then Active Query)' to automatically detect Baud rate, Data bits (8/7), Parity, and Stop bits.\n\n" +
-                  "4. COMMON MODBUS EXCEPTION CODES & CONTACT:\n" +
-                  "   • 01 Illegal Function | 02 Illegal Address | 03 Illegal Value | Timeout (use '🔍 Auto Device Finder')\n" +
-                  "   • Developer & Contact : asriakdeniz@gmail.com - www.asriakdeniz.com"
-                : "1. MODBUS ADRESLERİNİ YORUMLAMA (MODICON 1-TABANLI vs 0-TABANLI PROTOKOL vs HEX):\n" +
-                  "   • Kablo üzerinde (Modbus PDU paketinde) gönderilen adres HER ZAMAN 0-tabanlıdır (0x0000..0xFFFF / 0..65535).\n" +
-                  "   • Coils (Çıkış Bitleri, R/W)   : Modicon 00001..09999 -> FC 01 / 05 / 15 -> Protokol Adresi = Adres - 1     (Örn: 00001 -> 0)\n" +
-                  "   • Discrete Inputs (Giriş, RO)  : Modicon 10001..19999 -> FC 02           -> Protokol Adresi = Adres - 10001 (Örn: 10001 -> 0)\n" +
-                  "   • Input Registers (16-Bit RO)  : Modicon 30001..39999 -> FC 04           -> Protokol Adresi = Adres - 30001 (Örn: 30001 -> 0, 31001 -> 1000)\n" +
-                  "   • Holding Registers (16-Bit)   : Modicon 40001..49999 -> FC 03 / 06 / 16 -> Protokol Adresi = Adres - 40001 (Örn: 40001 -> 0, 40101 -> 100)\n" +
-                  "   • Hexadecimal Adresler (0xXXXX): Kılavuzda Hex verilen adresler (örn. Omron 0x2000, Autonics 0x03E8) doğrudan 0-tabanlıdır (40001 çıkarılmaz!).\n\n" +
-                  "2. 32-BİT BAYT / KELİME SIRALAMASI (ENDIANNESS — 2 REGISTER: Reg[N] ve Reg[N+1]):\n" +
-                  "   • ABCD (Big-Endian / Standart) : Reg[N] = Üst Kelime (HI), Reg[N+1] = Alt Kelime (LO) -> 65536 * Reg[N] + Reg[N+1] (Omron, STAUFF, Siemens, Autonics)\n" +
-                  "   • CDAB (Word-Swapped)          : Reg[N] = Alt Kelime (LO), Reg[N+1] = Üst Kelime (HI) -> 65536 * Reg[N+1] + Reg[N] (Carel uChiller, Schneider)\n" +
-                  "   • BADC / DCBA                  : Bayt/kelime ters sıralamalar (Sağ paneldeki '🔬 Çoklu Veri Tipi Çözümleyici' 13 formatı aynı anda çözer).\n\n" +
-                  "3. RS-232 / SERİ TEST MODU (SOL ÜSTTEKİ TURUNCU '🖥️ RS-232 / SERİ TEST' ÇALIŞMA ALANI):\n" +
-                  "   • İzole Çift Çalışma Alanı     : Sol üstteki '🟢 ⚡ RS-485 / MODBUS' (Mavi) ve '🟢 🖥️ RS-232 / SERİ TEST' (Turuncu) butonlarıyla iki mod birbirine karışmadan geçiş yapılır.\n" +
-                  "   • DB9 Pin Dizilimi & Null-Modem: Pin 2=RXD (Veri Alma), Pin 3=TXD (Gönderme), Pin 5=GND (Toprak), Pin 4=DTR (+12V Çıkış), Pin 7=RTS (+12V Çıkış), Pin 6=DSR (Giriş), Pin 8=CTS (Giriş), Pin 1=CD (Giriş). PC ile Terazi/PLC/Sensör arasında Çapraz (Null-Modem: Pin 2 <-> Pin 3 çapraz, Pin 5 <-> Pin 5 düz) kablo kullanılır.\n" +
-                  "   • Donanım Pin Kontrolü & LED'ler: Porttan beslenen dönüştürücüler için DTR/RTS (+12V) pinlerini canlı açıp kapatabilir, CTS/DSR/CD girişlerini canlı LED olarak izleyebilirsiniz.\n" +
-                  "   • Loopback Donanım Testi       : DB9 soketinde Pin 2 (RXD) ile Pin 3 (TXD)'ü kısa devre edip '🔄 Loopback Test' butonuyla USB-RS232 dönüştürücü ve kablo sağlamlığını doğrulayın.\n" +
-                  "   • Serbest Terminal & Değer Ayıklama: Yeşil '▶ Başlat' / Kırmızı '⏹ Durdur' ile canlı veri akışını yönetin; ASCII veya HEX komutlara otomatik CR/LF/STX-ETX ve Checksum (CRC-16, LRC, XOR BCC, Sum8) ekleyin; terazilerden gelen ('ST,GS,+0024.50 kg') sayısal değerleri otomatik ayıklayıp Trend Grafiğine aktarın.\n" +
-                  "   • RS-232 Otomatik Baud Bulucu  : 'Hepsi (Önce Pasif Dinleme, Yanıt Yoksa Aktif Sorgu)' yöntemiyle cihazın Baud hızı, Data Biti (8/7), Parity ve Stop bitini otomatik bulun.\n\n" +
-                  "4. MODBUS İSTİSNA KODLARI & İLETİŞİM:\n" +
-                  "   • 01 Geçersiz Fonksiyon | 02 Geçersiz Adres | 03 Geçersiz Değer | Timeout ('🔍 Cihaz Bul' ile tarayın)\n" +
-                  "   • Geliştirici & İletişim: asriakdeniz@gmail.com - www.asriakdeniz.com";
+                ? "1. RS-485 / MODBUS WORKSPACE (BLUE MODE — 10 TABS)\n" +
+                  "-------------------------------------------------\n" +
+                  "  1) 🔌 Connection\n" +
+                  "     - Modbus RTU, ASCII, TCP and RTU-over-TCP support.\n" +
+                  "     - Baud (1200..115200), Data Bits (8/7), Parity, Stop Bits, Slave ID, Smart Serial Device Presence Verification, and active profile RS-485 wiring guide.\n\n" +
+                  "  2) 🔍 Auto Device Finder\n" +
+                  "     - Individual checkboxes for Baud, Data Bits (8/7), Parity, Stop Bits & Slave ID (or TCP IP/Port scan).\n" +
+                  "     - Instant '⏹ Stop Scan' and one-click '⚡ Connect' directly into Live Monitor.\n\n" +
+                  "  3) 📊 Live Monitor & Control\n" +
+                  "     - 'Pin Top' checkbox (far left) locks key parameters at the very top of the table.\n" +
+                  "     - Optional '🔼 Move Changed to Top' automatically moves changing rows directly below pinned rows.\n" +
+                  "     - 'Prev Value' column preserves the pre-change reading right next to 'Value'.\n" +
+                  "     - Automatic PLC & HMI columns: FC (x03/x06, x03/x16, x04 RO), Offset (0-Base), Hex, HMI (Monitouch 4-00151), Modicon (40151), plus 13-Format Live Inspector & '💾 Backup / Restore'.\n\n" +
+                  "  4) 🧭 Discovery & Address Scan\n" +
+                  "     - Device ID (FC 43/14 + signature probe) and SunSpec ('SunS') model scanner.\n" +
+                  "     - One-click multi-area scan (Holding + Input + Coil + Discrete), '⚡ Scan All Common Addresses', and 'List responding (active) only'.\n" +
+                  "     - '💾 Create & Save Preliminary Profile' from responding addresses and '💾 Backup / Restore' transfer.\n\n" +
+                  "  5) 🛠️ Smart Profile Builder\n" +
+                  "     - Method 2: '🪄 Paste PDF Line & Parse' auto-fills Address, Area, Access, Type, Scale, Unit & Notes.\n" +
+                  "     - Method 1: 4-box Quick Entry + collapsible '⚙️ Advanced Settings' + circular blue (i) hover tooltips.\n\n" +
+                  "  6) 📡 Hex Sniffer\n" +
+                  "     - Live TX/RX raw Hex wire frames (MBAP/Slave, PDU, CRC-16/LRC), search, pause and CSV/TXT export.\n\n" +
+                  "  7) 📈 Trend & Data Logging\n" +
+                  "     - Real-time zoomable ScottPlot chart for Trend-checked registers (and RS-232 extracted values) with simultaneous CSV & SQLite logging.\n\n" +
+                  "  8) 🔔 Alarms & System Logs\n" +
+                  "     - Low/High alarm history and chronological system/communication logs.\n\n" +
+                  "  9) 💾 Backup / Restore\n" +
+                  "     - Load data from Discovery Scan or Live Monitor (or '🔄 Read Live Values'), save named lossless backups (backups\\*.backup.json) of all or selected rows.\n" +
+                  "     - Restore all writable fields or selected rows only (FC 05/06/16) safely back to any connected device.\n\n" +
+                  " 10) 🎨 Theme-Lang-Help\n" +
+                  "     - Light/Dark theme, Turkish/English language, quick guide and full Help Window.\n\n" +
+                  "2. PLC vs HMI ADDRESS CONVERSION & 20 BUILT-IN PROFILES\n" +
+                  "-------------------------------------------------------\n" +
+                  "  - Coil (R/W)        : Offset 150 (0x0096) | FC x01 / x05 | Monitouch 0-00151 | Modicon 00151\n" +
+                  "  - Discrete In (RO)  : Offset 150 (0x0096) | FC x02 (RO)  | Monitouch 1-00151 | Modicon 10151\n" +
+                  "  - Input Reg (RO)    : Offset 1000(0x03E8) | FC x04 (RO)  | Monitouch 3-01001 | Modicon 31001\n" +
+                  "  - Holding Reg (R/W) : Offset 150 (0x0096) | FC x03 / x06 | Monitouch 4-00151 | Modicon 40151 (32-bit: x16)\n\n" +
+                  "  20 Built-In Profiles:\n" +
+                  "  - VFDs     : Delta VFD, Siemens SINAMICS V20, Schneider Altivar, ABB ACS\n" +
+                  "  - PID Temp : Autonics TK4S / TM4, Delta DTB / DTC, ENDA ET4420, Omron E5DC / EJ1, Fuji PUM\n" +
+                  "  - PLCs     : Delta DVP, Siemens S7-1200 / S7-1500, Fatek FBs\n" +
+                  "  - Loadcell : Laumas TLB485, Baykon BX11 / Esit, Puls HGX-1050, STAUFF LPM-II-plus, Carel uChiller, PM-100\n\n" +
+                  "3. RS-232 / SERIAL TEST WORKSPACE (ORANGE MODE — 3 TABS)\n" +
+                  "--------------------------------------------------------\n" +
+                  "  1) 🔌 RS-232 Connection & Pins : Framing, Flow Control, Checksums, live DTR/RTS (+12V), live CTS/DSR/CD LEDs, DB9 Null-Modem (2<->3) & Loopback Test.\n" +
+                  "  2) 🖥️ RS-232 Free Terminal     : Green '▶ Start' / Red '⏹ Stop', ASCII/HEX sender, periodic send, presets & Live Numeric Extractor to Trend.\n" +
+                  "  3) 🔍 RS-232 Auto-Baud Finder  : Passive Listening + Active Query auto-detects Baud (1200..115200), Data Bits (8/7), Parity & Stop Bits.\n\n" +
+                  "4. CONTACT: asriakdeniz@gmail.com - www.asriakdeniz.com"
+                : "1. RS-485 / MODBUS ÇALIŞMA ALANI (MAVİ MOD — 10 SEKME)\n" +
+                  "------------------------------------------------------\n" +
+                  "  1) 🔌 Bağlantı\n" +
+                  "     - Modbus RTU, ASCII, TCP ve RTU-over-TCP desteği.\n" +
+                  "     - Baud (1200..115200), Data Bit (8/7), Parity, Stop Biti, Slave ID, Akıllı Seri Cihaz Doğrulaması ve aktif profil RS-485 bağlantı özeti.\n\n" +
+                  "  2) 🔍 Otomatik Cihaz Bulma\n" +
+                  "     - Tek tek seçilebilir Baud, Data Bit (8/7), Parity, Stop Biti ve Slave ID (veya TCP IP/Port) taraması.\n" +
+                  "     - Anında '⏹ Taramayı Durdur' ve bulunan cihaza tek tıkla '⚡ Bağlan'.\n\n" +
+                  "  3) 📊 Canlı İzleme ve Kontrol\n" +
+                  "     - En soldaki 'Üst Sırada' kutusu seçili parametreleri her zaman tablonun en üstünde sabit tutar.\n" +
+                  "     - '🔼 Değişenleri Üste Taşı' aktifse değeri değişen satırlar otomatik olarak 'Üst Sırada' işaretlilerin hemen altına taşınır.\n" +
+                  "     - 'Eski Değeri' sütunu değişim öncesi okunan değeri 'Değer' sütununun yanında gösterir.\n" +
+                  "     - Otomatik PLC/HMI sütunları: FC (Oku/Yaz), Offset (0-Baz), Hex, HMI (Monitouch 4-00151), Modicon (40151), 13-Tip Çözümleyici ve '💾 Backup / Restore'.\n\n" +
+                  "  4) 🧭 Cihaz Keşfi & Adres Tarama\n" +
+                  "     - FC 43/14 + imza testi ve SunSpec ('SunS') tarayıcı.\n" +
+                  "     - Tek tuşla Tüm Bölgeler (Holding + Input + Coil + Discrete), '⚡ Tüm Yaygın Adresleri Tara' ve 'Sadece cevap alınanları listele'.\n" +
+                  "     - Cevap alınan adreslerden '💾 Ön Profil Oluştur & Kaydet' ve '💾 Backup (Yedekle / Geri Yükle)' aktarımı.\n\n" +
+                  "  5) 🛠️ Profil Oluşturucu\n" +
+                  "     - Yöntem 2: '🪄 PDF Satırı Yapıştır & Çözümle (Parse Et)' ile Adres, Bölge, Erişim, Veri Tipi, Ölçek, Birim ve Not alanlarını otomatik doldurma.\n" +
+                  "     - Yöntem 1: 4 kutuluk Hızlı Giriş + açılır '⚙️ Gelişmiş Ayarlar' + mavi yuvarlak (i) bilgi rozetleri.\n\n" +
+                  "  6) 📡 Hex Sniffer\n" +
+                  "     - Canlı TX/RX ham Hex paketleri (MBAP/Slave, PDU, CRC-16/LRC), arama, duraklatma ve CSV/TXT dışa aktarma.\n\n" +
+                  "  7) 📈 Trend ve Veri Kaydı\n" +
+                  "     - Trend seçili parametreler (ve RS-232 ayıklanan değerler) için canlı ScottPlot grafiği ile eşzamanlı CSV ve SQLite kaydı.\n\n" +
+                  "  8) 🔔 Alarmlar ve Günlük\n" +
+                  "     - Alt/Üst limit alarm geçmişi ve zaman damgalı sistem/iletişim günlüğü.\n\n" +
+                  "  9) 💾 Backup / Restore\n" +
+                  "     - Cihaz Keşfi veya Canlı İzleme'den verileri alıp (veya '🔄 Bağlı Cihazdan Güncel Değerleri Oku' ile tazeleyip) tümünü veya seçilenleri backups\\*.backup.json olarak yedekleme.\n" +
+                  "     - Cihaza bağlandığınızda tüm yazılabilir alanları veya sadece seçtiğiniz satırları (FC 05/06/16) güvenle geri yükleme (Restore).\n\n" +
+                  " 10) 🎨 Tema-Dil-Yardım\n" +
+                  "     - Açık/Koyu tema, Türkçe/İngilizce dil seçimi, hızlı kılavuz ve detaylı Yardım Penceresi.\n\n" +
+                  "2. PLC vs HMI ADRES DÖNÜŞÜMÜ VE 20 HAZIR CİHAZ PROFİLİ\n" +
+                  "------------------------------------------------------\n" +
+                  "  - Coil (Çıkış R/W)  : Offset 150 (0x0096) | FC x01 / x05 | Monitouch 0-00151 | Modicon 00151\n" +
+                  "  - Discrete In (RO)  : Offset 150 (0x0096) | FC x02 (RO)  | Monitouch 1-00151 | Modicon 10151\n" +
+                  "  - Input Reg (RO)    : Offset 1000(0x03E8) | FC x04 (RO)  | Monitouch 3-01001 | Modicon 31001\n" +
+                  "  - Holding Reg (R/W) : Offset 150 (0x0096) | FC x03 / x06 | Monitouch 4-00151 | Modicon 40151 (32-bit: x16)\n\n" +
+                  "  20 Hazır Endüstriyel Profil:\n" +
+                  "  - Sürücüler (VFD) : Delta VFD, Siemens SINAMICS V20, Schneider Altivar, ABB ACS\n" +
+                  "  - Isı / PID       : Autonics TK4S / TM4, Delta DTB / DTC, ENDA ET4420, Omron E5DC / EJ1, Fuji PUM\n" +
+                  "  - PLC Haritaları  : Delta DVP, Siemens S7-1200 / S7-1500, Fatek FBs\n" +
+                  "  - Loadcell/Diğer  : Laumas TLB485, Baykon BX11 / Esit, Puls HGX-1050, STAUFF LPM-II-plus, Carel uChiller, PM-100\n\n" +
+                  "3. RS-232 / SERİ TEST ÇALIŞMA ALANI (TURUNCU MOD — 3 SEKME)\n" +
+                  "-----------------------------------------------------------\n" +
+                  "  1) 🔌 RS-232 Bağlantı & Pinler : Çerçeve, Akış Kontrolü, Checksum, canlı DTR/RTS (+12V), CTS/DSR/CD LED'leri, DB9 Null-Modem (2<->3) & Loopback Test.\n" +
+                  "  2) 🖥️ RS-232 Serbest Terminal  : Yeşil '▶ Başlat' / Kırmızı '⏹ Durdur', ASCII/HEX gönderici, periyodik gönderim, hızlı komutlar & Canlı Değer Ayıklayıcı.\n" +
+                  "  3) 🔍 RS-232 Oto-Baud Bulucu   : Pasif Dinleme + Aktif Sorgu ile Baud (1200..115200), Data Bit (8/7), Parity ve Stop bitini otomatik tespit.\n\n" +
+                  "4. GELİŞTİRİCİ & İLETİŞİM: asriakdeniz@gmail.com - www.asriakdeniz.com";
         }
 
         UpdateTopmostButton();

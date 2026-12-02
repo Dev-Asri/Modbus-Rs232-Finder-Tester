@@ -55,7 +55,7 @@ public sealed class AddressScanner
                         Area = area,
                         Status = AddressScanStatus.Active,
                         RawCoil = coils[0],
-                        Detail = coils[0] ? "Aktif (1)" : "Aktif (0)"
+                        Detail = $"{RegisterDefinition.FormatHmiMonitouchAddress(area, address)} ({RegisterDefinition.FormatModiconAddress(area, address)}) | {(coils[0] ? "ON (1)" : "OFF (0)")}"
                     };
 
                 case ModbusArea.DiscreteInput:
@@ -66,7 +66,7 @@ public sealed class AddressScanner
                         Area = area,
                         Status = AddressScanStatus.Active,
                         RawCoil = inputs[0],
-                        Detail = inputs[0] ? "Aktif (1)" : "Aktif (0)"
+                        Detail = $"{RegisterDefinition.FormatHmiMonitouchAddress(area, address)} ({RegisterDefinition.FormatModiconAddress(area, address)}) | {(inputs[0] ? "ON (1)" : "OFF (0)")}"
                     };
 
                 case ModbusArea.InputRegister:
@@ -77,7 +77,7 @@ public sealed class AddressScanner
                         Area = area,
                         Status = AddressScanStatus.Active,
                         RawRegister = inRegs[0],
-                        Detail = $"0x{inRegs[0]:X4} ({inRegs[0]})"
+                        Detail = $"{RegisterDefinition.FormatHmiMonitouchAddress(area, address)} ({RegisterDefinition.FormatModiconAddress(area, address)}) | 0x{inRegs[0]:X4} ({inRegs[0]} / Int16:{unchecked((short)inRegs[0])})"
                     };
 
                 default:
@@ -88,7 +88,7 @@ public sealed class AddressScanner
                         Area = area,
                         Status = AddressScanStatus.Active,
                         RawRegister = holdRegs[0],
-                        Detail = $"0x{holdRegs[0]:X4} ({holdRegs[0]})"
+                        Detail = $"{RegisterDefinition.FormatHmiMonitouchAddress(area, address)} ({RegisterDefinition.FormatModiconAddress(area, address)}) | 0x{holdRegs[0]:X4} ({holdRegs[0]} / Int16:{unchecked((short)holdRegs[0])})"
                     };
             }
         }

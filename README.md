@@ -16,7 +16,29 @@
 
 ---
 
-## 🆕 Son Güncelleme Notları / Latest Update & Release Notes (`v1.1.0`)
+## 🆕 Son Güncelleme Notları / Latest Update & Release Notes (`v1.2.0`)
+
+### 1. 💾 Tam ve Seçmeli Cihaz Yedekleme & Geri Yükleme (`💾 Backup / Restore` Sekmesi)
+- **Hem `🧭 Cihaz Keşfi & Adres Tarama` hem de `📊 Canlı İzleme ve Kontrol`** sekmelerinden tek tuşla **`💾 Backup / Restore`** sayfasına aktarım yapılabilir (`🔄 Bağlı Cihazdan Güncel Değerleri Oku` ile anlık tazeleme destekli).
+- **İsimli ve Kayıpsız Yedekleme (`Backup`):** Tüm alanları veya yalnızca işaretlediğiniz satırları ham register/coil verileriyle `backups\*.backup.json` olarak kaydeder.
+- **Güvenli Geri Yükleme (`Restore`):** Aynı veya yedek cihaza bağlandığınızda kayıtlı yedeği seçip **tüm yazılabilir alanları** veya **sadece seçtiğiniz satırları** onay penceresi sonrası `FC 05 / FC 06 / FC 16` ile cihaza geri yükler (salt okunur alanlar otomatik güvenle atlanır).
+
+### 2. 📊 Canlı İzleme Geliştirmeleri (`Üst Sırada`, `🔼 Değişenleri Üste Taşı`, `Eski Değeri`)
+- **`Üst Sırada` (En Sol CheckBox Sütunu):** İşaretlediğiniz önemli parametreler her zaman canlı tablonun en üstünde sabit kalır.
+- **`🔼 Değişenleri Üste Taşı`:** Seçili olduğunda değeri değişen parametreler otomatik olarak `Üst Sırada` işaretli satırların hemen altına (en son değişen üstte olacak şekilde) taşınır; tercih `user_settings.json` içinde hatırlanır.
+- **`Eski Değeri` Sütunu:** Değer her değiştiğinde okuma öncesi değer otomatik olarak **`Eski Değeri`** sütununa taşınır, yeni okunan değer **`Değer`** sütununda gösterilir.
+
+### 3. 🧭 Tek Tuşla 4 Bölge Keşif Taraması & Otomatik Ön Profil Oluşturma
+- **`🧭 Cihaz Keşfi & Adres Tarama`** sekmesinde `Holding + Input + Coil + Discrete` bölgelerinin tamamı tek tuşla (`▶ Aralığı Tara` / `⚡ Tüm Yaygın Adresleri Tara`) taranır.
+- **`☑ Sadece cevap alınanları listele`** seçeneği ile yalnızca aktif adresler filtrelenir ve **`💾 Cevap Alınanlardan Ön Profil Oluştur & Kaydet`** ile tanımsız cihazlar için anında profil üretilebilir.
+
+### 4. 🗂️ Yenilenmiş Sekme Düzeni & Tek Sütunlu Çift Dilli (TR / EN) Yardım Kılavuzu
+- **Güncel 10 RS-485/Modbus Sekmesi Sırası:** `🔌 Bağlantı` → `🔍 Otomatik Cihaz Bulma` → `📊 Canlı İzleme ve Kontrol` → `🧭 Cihaz Keşfi & Adres Tarama` → `🛠️ Profil Oluşturucu` → `📡 Hex Sniffer` → `📈 Trend ve Veri Kaydı` → `🔔 Alarmlar ve Günlük` → `💾 Backup / Restore` → `🎨 Tema-Dil-Yardım`.
+- **Yenilenen Yardım Penceresi (`HelpWindow`) & Hızlı Kılavuz:** Tüm özellikler hem **Türkçe** hem **İngilizce** olarak ferah, tek sütunlu ve satır satır düzenli kart yapısıyla yeniden oluşturuldu.
+
+---
+
+### 📦 Önceki Sürüm Notları (`v1.1.0`)
 
 ### 1. 🛠️ Akıllı Manuel Profil Oluşturucu (`🛠️ Profil Oluşturucu` Sekmesi)
 - **🪄 Yöntem 2 — PDF / Kılavuz Satırı Kopyala-Yapıştır & Otomatik Çözümle (`Parse Et`):**
@@ -68,7 +90,7 @@
 
 Sol üst köşedeki iki büyük mod geçiş butonu ile iki ayrı çalışma alanı arasında anında geçiş yapılır:
 1. **`🟢 ⚡ RS-485 / MODBUS` (Canlı Elektrik Mavisi Mod):**
-   - Seçildiğinde üst bar mavi vurgu şeridiyle aydınlanır, Modbus bağlantı özeti (`COM4, Rtu, 9600, 8, 1, E` veya `127.0.0.1:5502, Tcp`), Dahili Modbus TCP Simülatörü ve **9 Modbus sekmesi** (`🔌 Bağlantı`, `📊 Canlı İzleme ve Kontrol`, `🔍 Otomatik Cihaz Bulma`, `🧭 Cihaz Keşfi & Adres Tarama`, `📡 Hex Sniffer`, `📈 Trend ve Veri Kaydı`, `🔔 Alarmlar ve Günlük`, `🛠️ Profil Oluşturucu`, `🎨 Tema-Dil-Yardım`) aktif olur.
+   - Seçildiğinde üst bar mavi vurgu şeridiyle aydınlanır, Modbus bağlantı özeti (`COM4, Rtu, 9600, 8, 1, E` veya `127.0.0.1:5502, Tcp`), Dahili Modbus TCP Simülatörü ve **10 Modbus sekmesi** (`🔌 Bağlantı`, `🔍 Otomatik Cihaz Bulma`, `📊 Canlı İzleme ve Kontrol`, `🧭 Cihaz Keşfi & Adres Tarama`, `🛠️ Profil Oluşturucu`, `📡 Hex Sniffer`, `📈 Trend ve Veri Kaydı`, `🔔 Alarmlar ve Günlük`, `💾 Backup / Restore`, `🎨 Tema-Dil-Yardım`) aktif olur.
 2. **`🟢 🖥️ RS-232 / SERİ TEST` (Canlı Turuncu Mod):**
    - Seçildiğinde Modbus ekranı tamamen gizlenir, üst bar ve aktif sekme başlıkları **Turuncu (`#EA580C`)** renge dönüşür; RS-232 bağlantı özeti (`COM1, RS-232, 9600, 8, 1, N`), hızlı `▶ Portu Aç / ⏹ Kapat`, `🔍 Oto-Baud Bul`, `🔄 Loopback Test` butonları ve **3 özel RS-232 sekmesi** ekrana gelir.
 
